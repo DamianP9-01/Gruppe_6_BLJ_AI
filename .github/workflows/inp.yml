@@ -25,4 +25,5 @@ jobs:
           trap 'docker logs web; docker rm -f web' EXIT
           curl -fsS --retry 8 --retry-all-errors --retry-delay 1 -o /tmp/health http://127.0.0.1:4321/health
           grep -qx ok /tmp/health
-          curl -fsS http://127.0.0.1:4321/ | grep -qi '<html'
+          curl -fsS -o /tmp/index.html -w '%header{strict-transport-security}' http://127.0.0.1:4321/ | grep -Fx 'max-age=31536000; includeSubDomains'
+          grep -qi '<html' /tmp/index.html

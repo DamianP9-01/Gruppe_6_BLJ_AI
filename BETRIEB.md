@@ -46,7 +46,7 @@ Die Tests liefen mit temporären Datenbankrollen. Sie prüfen keinen E-Mail-Vers
 
 ## Inbetriebnahme
 
-1. Unter GitHub Actions den Lauf **App und Betrieb** des freigegebenen Commits prüfen. Der Workflow führt die App-Tests und einen Demo-Build aus. Danach prüft er den Container mit Platzhaltern auf Port 4321. Nur die Erreichbarkeit wird dabei geprüft. Die Platzhalter sind keine Zugangsdaten.
+1. Unter GitHub Actions den Lauf **App und Betrieb** des freigegebenen Commits prüfen. Der Workflow führt die App-Tests und einen Demo-Build aus. Danach prüft er im Container auf Port 4321 den Healthcheck, die Startseite und den HSTS-Header. Caddy setzt HSTS für ein Jahr einschliesslich aller Subdomains der App. Die Platzhalter für den Container-Build sind keine Zugangsdaten.
 2. Erst bei freigegebenem Railway-Zugang den gewünschten Branch und das Repository verbinden. Das Dockerfile baut mit Node 24. Caddy liefert dist aus und verwendet PORT. Der Dienst braucht keinen zusätzlichen Startbefehl. Ein bestehender Vercel-Entwurf bleibt unangetastet.
 3. Vor dem Build VITE_DEMO=false, VITE_SUPABASE_URL und VITE_SUPABASE_PUBLISHABLE_KEY setzen. Werte aus dem richtigen Supabase-Projekt unter Connect beziehen. Keine privilegierten Schlüssel, Datenbankpasswörter oder Token ins Frontend, in Logs oder ins Repo aufnehmen. Nach Änderungen neu bauen.
 4. HTTPS-Domain erzeugen. In Supabase Site URL und die benutzten Redirect-Pfade eintragen. APP_ORIGIN auf die exakte HTTPS-Origin setzen und die Funktion admin aus dem geprüften Code deployen. Mit einer freigegebenen Testadresse über Auth ein Konto anlegen und nur dessen bestätigte UUID für die erste Adminrolle verwenden. Keine Freigabe anhand eines frei editierbaren Namens.
