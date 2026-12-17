@@ -1,0 +1,15 @@
+<!doctype html><html lang="de-CH"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Materialausleihe · Systemtest</title>
+<style>body{background:#e5f1ec;color:#133e39;font:17px/1.5 system-ui;margin:7vh auto;padding:16px;max-width:480px}main{background:white;border-radius:24px;padding:7%}small{letter-spacing:2px;font-weight:bold}h1{font-size:clamp(24px,6vw,34px);margin:12px 0}button{background:#006452;color:white;border:0;border-radius:12px;padding:15px;font:inherit;width:100%}video{width:100%;border-radius:12px}video:not([src]){display:none}video.live{display:block;margin-top:12px}</style>
+<main><small>BLJ / SYSTEMTEST</small><h1>Materialausleihe</h1><strong id="device"></strong><p>Hier kannst du die Kamera prüfen. Es werden keine Bilder gespeichert oder übertragen. Ausleihen sind noch deaktiviert.</p><p id="status" role="status"></p><button>Kamera testen</button><video playsinline muted autoplay></video></main>
+<script>
+const info=document.querySelector('#status'),btn=document.querySelector('button'),v=document.querySelector('video')
+document.querySelector('#device').textContent=location.pathname.split('/')[2]||'Testbetrieb'
+info.textContent=location.protocol==='https:'?'HTTPS aktiv':'Lokaler Test ohne HTTPS'
+function stop(){v.srcObject?.getTracks().forEach(t=>t.stop());v.srcObject=null;v.className='';btn.textContent='Kamera testen'}
+btn.onclick=async()=>{if(v.srcObject){stop();info.textContent='Kamera gestoppt';return}
+btn.disabled=true
+try{v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});v.className='live';btn.textContent='Kamera stoppen';info.textContent='Vorschau aktiv'}
+catch{info.textContent='Kamera nicht verfügbar. Prüfe Berechtigung und HTTPS.'}finally{btn.disabled=false}}
+addEventListener('pagehide',stop)
+document.onvisibilitychange=()=>{if(document.hidden){stop();info.textContent='Kamera gestoppt'}}
+</script></html>

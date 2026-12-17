@@ -1,0 +1,15 @@
+Test;Erwartung;Ergebnis;Datum;Beleg
+Startseite und Health lokal;HTTP 200 und status ok;bestanden;;
+Geheimer Dateipfad lokal;HTTP 404;bestanden;;
+Railway und Handy;HTTPS und Kameravorschau;offen;;
+Zweiter Push;Neuer Commit aktiv;offen;;
+Gast;Keine Daten;offen;;
+Lernende A und B;Jeweils nur eigene Ausleihen;offen;;
+Gesperrtes Profil;Kein Inventar;offen;;
+Admin;Alle Ausleihen sichtbar;offen;;
+Zwei gleichzeitige Ausleihen;Genau eine erfolgreich;offen;;
+Rückgabe;Erst nach Bestätigung wieder frei;offen;;
+Geschäftsstelle;Keine zeitliche Überschneidung;offen;;
+QR Scan;Richtige Geräte-ID;offen;;
+Monitoring;Testalarm erhalten;offen;;
+Restore;Zeilenzahlen und Zugriffsregeln stimmen;offen;;

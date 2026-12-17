@@ -1,0 +1,10 @@
+const test=require('node:test'),assert=require('node:assert/strict'),server=require('./server')
+test('Systemtest',async t=>{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+ t.after(()=>server.close())
+ const get=(path,method='GET')=>fetch('http://127.0.0.1:'+server.address().port+path,{method})
+ assert.deepEqual(await (await get('/health')).json(),{status:'ok'})
+ for(const path of ['/','/device/CAM-001'])assert.match(await (await get(path)).text(),/Kamera testen/)
+ for(const path of ['/.env','/server.js','/device/abc'])assert.equal((await get(path)).status,404)
+ assert.equal((await get('/','POST')).status,405)
+})
