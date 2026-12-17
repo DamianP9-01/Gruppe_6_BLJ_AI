@@ -25,5 +25,9 @@ jobs:
           trap 'docker logs web; docker rm -f web' EXIT
           curl -fsS --retry 8 --retry-all-errors --retry-delay 1 -o /tmp/health http://127.0.0.1:4321/health
           grep -qx ok /tmp/health
-          curl -fsS -o /tmp/index.html -w '%header{strict-transport-security}' http://127.0.0.1:4321/ | grep -Fx 'max-age=31536000; includeSubDomains'
+          curl -fsS -o /tmp/index.html -D /tmp/headers http://127.0.0.1:4321/
+          tr -d '\r' < /tmp/headers > /tmp/headers.txt
+          grep -Fxi 'Strict-Transport-Security: max-age=31536000; includeSubDomains' /tmp/headers.txt
+          grep -Fxi 'X-Frame-Options: DENY' /tmp/headers.txt
+          grep -Fxi "Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://stjuchszfovtijydqmqk.supabase.co; manifest-src 'self'; font-src 'self'" /tmp/headers.txt
           grep -qi '<html' /tmp/index.html

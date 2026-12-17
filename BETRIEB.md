@@ -46,12 +46,31 @@ Die Tests liefen mit temporären Datenbankrollen. Sie prüfen keinen E-Mail-Vers
 
 ## Inbetriebnahme
 
-1. Unter GitHub Actions den Lauf **App und Betrieb** des freigegebenen Commits prüfen. Der Workflow führt die App-Tests und einen Demo-Build aus. Danach prüft er im Container auf Port 4321 den Healthcheck, die Startseite und den HSTS-Header. Caddy setzt HSTS für ein Jahr einschliesslich aller Subdomains der App. Die Platzhalter für den Container-Build sind keine Zugangsdaten.
+1. Unter GitHub Actions den Lauf **App und Betrieb** des freigegebenen Commits prüfen. Der Workflow führt die App-Tests und einen Demo-Build aus. Danach prüft er im Container auf Port 4321 den Healthcheck, die Startseite sowie HSTS, CSP und X-Frame-Options. Caddy setzt HSTS für ein Jahr einschliesslich aller Subdomains der App. Die Platzhalter für den Container-Build sind keine Zugangsdaten.
 2. Erst bei freigegebenem Railway-Zugang den gewünschten Branch und das Repository verbinden. Das Dockerfile baut mit Node 24. Caddy liefert dist aus und verwendet PORT. Der Dienst braucht keinen zusätzlichen Startbefehl. Ein bestehender Vercel-Entwurf bleibt unangetastet.
 3. Vor dem Build VITE_DEMO=false, VITE_SUPABASE_URL und VITE_SUPABASE_PUBLISHABLE_KEY setzen. Werte aus dem richtigen Supabase-Projekt unter Connect beziehen. Keine privilegierten Schlüssel, Datenbankpasswörter oder Token ins Frontend, in Logs oder ins Repo aufnehmen. Nach Änderungen neu bauen.
 4. HTTPS-Domain erzeugen. In Supabase Site URL und die benutzten Redirect-Pfade eintragen. APP_ORIGIN auf die exakte HTTPS-Origin setzen und die Funktion admin aus dem geprüften Code deployen. Mit einer freigegebenen Testadresse über Auth ein Konto anlegen und nur dessen bestätigte UUID für die erste Adminrolle verwenden. Keine Freigabe anhand eines frei editierbaren Namens.
 5. Test mit zwei Geräten durchführen. Gerät gleichzeitig ausleihen, genau eine Buchung erwarten. Mit Office-Profil ein Zeitfenster reservieren, Überschneidung abweisen. Rückgabe und Gegenprüfung protokollieren. Kamera über HTTPS, Installation und Neustart der PWA testen.
 6. Nach einem zweiten Commit die Commit-ID in Railway und GitHub abgleichen. Bei Fehlern letztes funktionierendes Web-Deployment wieder aktivieren. Datenbankänderungen werden dabei nicht rückgängig gemacht.
+
+## Sicherheitsheader
+
+Das Caddyfile legt die Content-Security-Policy für Railway und die lokale Vite-App fest. Bei einem Wechsel des Supabase-Projekts die HTTPS-Adresse in `connect-src` und im Containertest anpassen. Externe Gerätebilder sind gesperrt. Die App zeigt dafür das lokale Symbol des Gerätetyps. QR-Codes als Daten-URL bleiben erlaubt.
+
+Der [Railway-Proxy](https://docs.railway.com/networking/edge-networking) ergänzt die Diagnoseheader auf dem Rückweg zum Browser. Der Caddy-Container in Railway kann sie dort nicht entfernen. Für eine eigene Domain kann ein **vor Railway** betriebener Caddy sie herausfiltern. Beispiel für diesen separaten Proxy mit einer Platzhalterdomain
+
+```caddyfile
+material.example.org {
+    reverse_proxy https://gruppe6bljai-production.up.railway.app {
+        header_up Host gruppe6bljai-production.up.railway.app
+        header_down -X-Railway-Request-Id
+        header_down -X-Hikari-Trace
+        header_down -X-Railway-Edge
+    }
+}
+```
+
+Die direkte Railway-Adresse behält ihre Header. Vor einem Domainwechsel die Supabase-Weiterleitungen, `APP_ORIGIN` und QR-Etiketten gemäss README anpassen.
 
 ## Überwachung
 

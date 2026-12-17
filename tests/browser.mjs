@@ -17,7 +17,13 @@ try {
     await page.locator('.profile').click()
     await click(name)
   }
-  await page.goto(origin)
+  const violations = []
+  page.on('console', message=>{
+    if (/content security policy/i.test(message.text())) violations.push(message.text())
+  })
+  const response = await page.goto(origin)
+  assert.equal(await response.headerValue('x-frame-options'),'DENY')
+  assert.ok(await response.headerValue('content-security-policy'))
   await page.getByText('Hallo, Max!').waitFor()
   assert.match(await page.locator('.profile').textContent(),/Demomodus/)
   await page.evaluate(async()=>{await navigator.serviceWorker.ready})
@@ -91,6 +97,7 @@ try {
   await context.setOffline(true)
   await page.reload()
   await page.getByText(/Offline ·/).waitFor()
+  assert.deepEqual(violations,[])
   assert.ok(await page.getByText('Jetzt ausleihen').isDisabled())
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   console.log('QR-Etikett, ZXing, beide Rückgaben und Offline-Start erfolgreich.')
