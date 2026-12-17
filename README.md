@@ -1,1 +1,1 @@
-# Damian_Silvan_BLJ_AI_Projekt
+# Gruppe_6_BLJ_AI_Projekt
