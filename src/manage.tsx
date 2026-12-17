@@ -1,0 +1,107 @@
+import { useState, type FormEvent } from 'react'
+import { kinds, roles, type Device, type Role, type Action, type Snapshot } from './model'
+import { Icon, date, Deadline, Label, Picture, Status } from './ui'
+import { demo } from './api'
+
+export type Controls = {
+  data: Snapshot
+  run:(action:Action,message:string)=>void
+  disabled:boolean
+}
+const empty:Device={id:'',name:'',description:'',kind:'camera',image:'',active:true}
+
+function field(e:FormEvent<HTMLFormElement>){
+  e.preventDefault()
+  const fields=new FormData(e.currentTarget)
+  return (name:string)=>String(fields.get(name)??'').trim()
+}
+
+function Editor({item,run,disabled}:Controls & {item:Device}){
+  return <form className="stack" onSubmit={e=>{
+    const value=field(e)
+    run({type:'save',create:!item.id,item:{
+      id:value('id').toUpperCase(), name:value('name'),kind:value('kind') as Device['kind'],
+      description:value('description'),image:value('image'),active:!!value('active')
+    }},'Gerät gespeichert')
+  }}>
+    <label>Geräte-ID<input required name="id" readOnly={!!item.id} pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,39}" maxLength={40} defaultValue={item.id} placeholder="CAM-005"/></label>
+    <label>Gerätename<input name="name" defaultValue={item.name} required maxLength={90}/></label>
+    <label>Kategorie<select name="kind" defaultValue={item.kind}>{Object.entries(kinds).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+    <label>Beschreibung<textarea name="description" defaultValue={item.description} maxLength={1500}/></label>
+    <label>Bild-URL (optional)<input name="image" type="url" pattern="https://.+" defaultValue={item.image} placeholder="https://…"/></label>
+    <label className="flex items-center gap-3"><input name="active" type="checkbox" defaultChecked={item.active}/>Zur Ausleihe freigegeben</label>
+    <button disabled={disabled} className="primary">Speichern</button>
+  </form>
+}
+export type Sheet = {kind:'edit'|'label';item:Device}|{kind:'invite'}
+export function AdminSheet({sheet,...props}:Controls & {sheet:Sheet}){
+  if(sheet.kind==='edit') return <Editor {...props} item={sheet.item}/>
+  if(sheet.kind==='label') return <Label item={sheet.item}/>
+  return <form className="stack" onSubmit={e=>{
+    const v=field(e)
+    props.run({type:'invite',email:v('email').toLowerCase(),role:v('role') as Role,name:v('name')},
+      demo?'Demokonto angelegt. Es wurde keine E-Mail versendet.':'Einladung verschickt')
+  }}>
+    <label>Vor- und Nachname<input name="name" required maxLength={90}/></label>
+    <label>E-Mail<input name="email" type="email" required/></label>
+    <label>Rolle<select name="role">{Object.entries(roles).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+    <button disabled={props.disabled} className="primary">{demo?'Demokonto anlegen':'Einladung senden'}</button>
+  </form>
+}
+
+export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>void}){
+  const [tab,setTab]=useState(0)
+  const active=data.loans.filter(l=>!l.returned)
+  const pending=data.loans.filter(l=>l.returned&&!l.checked)
+  const tabs=['Bestand','Ausleihen','Kontrollen','Konten']
+  return <section className="stack">
+    <h1>Admin-Dashboard</h1>
+    <div className="tabs">{tabs.map((t,i)=><button key={t} className={i===tab?'selected':''} onClick={()=>setTab(i)}>{t} <b>{[data.devices,active,pending,data.profiles][i].length}</b></button>)}</div>
+    <div className="line"><h2>{['Geräte','Laufende Ausleihen','Offene Rückgabekontrollen','Benutzerkonten'][tab]}</h2>
+      {tab===0&&<button className="primary" onClick={()=>show({kind:'edit',item:empty})}><Icon name="plus"/>Gerät erfassen</button>}
+      {tab===3&&<button className="primary" onClick={()=>show({kind:'invite'})}><Icon name="plus"/>Einladen</button>}
+    </div>
+    {tab===0&&data.devices.map(item=><div className="row" key={item.id}><Picture item={item}/>
+      <div className="grow"><h3>{item.name}</h3><small>{item.id}</small></div><Status item={item} data={data}/>
+      <div className="flex gap-2"><button className="outline" onClick={()=>show({kind:'edit',item})}><Icon name="edit"/>Bearbeiten</button>
+      <button className="outline" onClick={()=>show({kind:'label',item})}><Icon name="scan"/>QR-Code</button></div>
+    </div>)}
+    {(tab===1||tab===2)&&<>
+      {!(tab===1?active:pending).length&&<p className="panel">Keine offenen Einträge.</p>}
+      {(tab===1?active:pending).map(l=><div key={l.id} className="row">
+        <div className="grow"><h3>{data.devices.find(d=>d.id===l.device_id)?.name} · {l.device_id}</h3>
+          <p>{data.profiles.find(p=>p.id===l.user_id)?.name} · {l.returned?'Zurückgegeben am '+date(l.returned):'Seit '+date(l.started)}</p></div>
+        {tab===1?<Deadline due={l.due}/>:<button disabled={disabled} className="primary" onClick={()=>run({type:'check',id:l.id},'Rückgabe kontrolliert')}><Icon name="check"/>Kontrolle bestätigen</button>}
+      </div>)}
+    </>}
+    {tab===3&&data.profiles.map(p=><div className="row" key={p.id}><div className="grow"><h3>{p.name}</h3><p>{p.email}</p></div><span>{roles[p.role]}{p.blocked?' · Gesperrt':''}</span>
+      {data.me.id!==p.id&&<button className="outline" disabled={disabled} onClick={()=>run({type:'block',id:p.id,blocked:!p.blocked},p.blocked?'Konto entsperrt':'Konto gesperrt')}>{p.blocked?'Entsperren':'Sperren'}</button>}</div>)}
+  </section>
+}
+
+function localTime(ms:number) {
+  return new Date(ms-new Date(ms).getTimezoneOffset()*60000).toISOString().slice(0,16)
+}
+export function Reservations({data,run,disabled,initial}:Controls & {initial:string}){
+  const items=data.devices.filter(d=>d.active)
+  const [device,setDevice]=useState(initial||items[0]?.id||'')
+  const [start]=useState(()=>Math.ceil((Date.now()+60000)/900000)*900000)
+  const list=data.reservations.filter(r=>Date.parse(r.ends)>Date.now() && (r.device_id===device||r.user_id===data.me.id))
+    .sort((a,b)=>Date.parse(a.starts)-Date.parse(b.starts))
+  return <section className="narrow stack"><h1>Reservationen</h1>
+    <form className="stack panel" onSubmit={e=>{
+      const v=field(e)
+      run({type:'reserve',device,starts:new Date(v('starts')).toISOString(),ends:new Date(v('ends')).toISOString()},'Reservation gespeichert')
+    }}>
+      <label>Gerät<select value={device} onChange={e=>setDevice(e.target.value)} required>{items.map(d=><option key={d.id} value={d.id}>{d.name} · {d.id}</option>)}</select></label>
+      <label>Von<input name="starts" type="datetime-local" defaultValue={localTime(start)} required/></label>
+      <label>Bis<input name="ends" type="datetime-local" defaultValue={localTime(start+3600000)} required/></label>
+      <small>Ortszeit deines Geräts ({Intl.DateTimeFormat().resolvedOptions().timeZone})</small>
+      <button disabled={disabled||!device} className="primary"><Icon name="calendar"/>Jetzt reservieren</button>
+    </form>
+    <h2>Belegung und eigene Reservationen</h2>
+    {!list.length&&<p>Keine anstehenden Reservationen.</p>}
+    {list.map(r=><div key={r.id} className="panel"><h3>{r.device_id} · {r.user_id===data.me.id?'Für dich reserviert':'Belegt'}</h3>
+      <p>{date(r.starts)} – {date(r.ends)}</p></div>)}
+  </section>
+}

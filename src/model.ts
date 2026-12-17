@@ -1,0 +1,41 @@
+export const roles = { student: 'Lernende', office: 'Geschäftsstelle', admin: 'Admin' }
+export const kinds = { camera: 'Kamera', laptop: 'Laptop', mic: 'Mikrofon', tripod: 'Stativ', other: 'Sonstiges' }
+export type Role = keyof typeof roles
+export type Profile = { id: string; name: string; email: string; role: Role; blocked: boolean }
+export type Device = { id: string; name: string; kind: keyof typeof kinds; description: string; image: string; active: boolean }
+export type Loan = { id: string; device_id: string; user_id: string; started: string; due: string | null; returned: string | null; checked: string | null }
+export type Reservation = { id: string; device_id: string; user_id: string; starts: string; ends: string }
+export type Inventory = { profiles: Profile[]; devices: Device[]; loans: Loan[]; reservations: Reservation[] }
+export type Snapshot = Inventory & { me: Profile }
+export type Action =
+  | { type: 'borrow' | 'return'; device: string }
+  | { type: 'reserve'; device: string; starts: string; ends: string }
+  | { type: 'save'; item: Device; create: boolean }
+  | { type: 'check'; id: string }
+  | { type: 'block'; id: string; blocked: boolean }
+  | { type: 'invite'; name: string; email: string; role: Role }
+
+export const validId = /^[A-Z0-9][A-Z0-9_-]{0,39}$/
+export function scanId(input: string, origin: string) {
+  let id = input.trim()
+  if (!validId.test(id.toUpperCase())) {
+    try {
+      const url = new URL(id)
+      id = url.origin === origin ? url.searchParams.get('geraet') ?? '' : ''
+    } catch { return '' }
+  }
+  return validId.test(id.toUpperCase()) ? id.toUpperCase() : ''
+}
+
+export function availability(data: Inventory, device: Device, user: string, now = Date.now()) {
+  const loan = data.loans.find(l => l.device_id === device.id && !l.returned)
+  const mine = loan?.user_id === user
+  const slots = data.reservations.filter(r => r.device_id === device.id && Date.parse(r.ends) > now)
+    .sort((a,b) => Date.parse(a.starts) - Date.parse(b.starts))
+  const current = slots.find(r => Date.parse(r.starts) <= now)
+  const next = slots.find(r => Date.parse(r.starts) > now)
+  const free = device.active && !loan && (!current || current.user_id === user)
+  const label = mine ? 'Bei dir' : !device.active ? 'Inaktiv' : loan ? 'Ausgeliehen' :
+    current ? (free ? 'Für dich reserviert' : 'Reserviert') : 'Verfügbar'
+  return { free, label, mine, loan, current, next }
+}

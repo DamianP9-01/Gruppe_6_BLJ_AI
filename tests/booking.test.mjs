@@ -1,0 +1,93 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { apply, member, sample } from '../src/demo.ts'
+import { availability, scanId } from '../src/model.ts'
+
+const time = Date.parse('2026-12-20T08:30:00Z')
+const at = (minutes)=>new Date(time+60000*minutes).toISOString()
+const device='CAM-001'
+const borrow={type:'borrow',device}
+const back={type:'return',device}
+const slot=(from,to)=>({type:'reserve',device,starts:at(from),ends:at(to)})
+const status=(db,user='max',minutes=0)=>availability(db,db.devices[0],user,time+60000*minutes)
+
+test('Double checkout and third-party return are rejected',()=>{
+  const db=sample()
+  apply(db,'max',borrow,time)
+  assert.equal(status(db).loan.due,null)
+  assert.throws(()=>apply(db,'lea',borrow,time))
+  assert.throws(()=>apply(db,'anika',back,time))
+  assert.equal(status(db).mine,true)
+})
+test('Return releases immediately and inspection stays tied to that loan',()=>{
+  const db=sample()
+  apply(db,'max',borrow,time)
+  const loan=status(db).loan
+  apply(db,'max',back,time)
+  assert.ok(status(db).free)
+  apply(db,'lea',borrow,time)
+  const inspect={type:'check',id:loan.id}
+  assert.throws(()=>apply(db,'lea',inspect,time))
+  apply(db,'anika',inspect,time)
+  assert.equal(loan.checked,at(0))
+  assert.ok(status(db,'lea').mine)
+  assert.throws(()=>apply(db,'anika',inspect,time))
+})
+test('Only office and admin may reserve, adjacent intervals are valid',()=>{
+  const db=sample()
+  assert.throws(()=>apply(db,'max',slot(5,10),time))
+  for(const [a,b] of [[-5,4],[3,3],[8,2]]) assert.throws(()=>apply(db,'lea',slot(a,b),time))
+  apply(db,'lea',slot(5,10),time)
+  for(const [a,b] of [[4,6],[9,11],[5,10],[1,12],[6,8]]) assert.throws(()=>apply(db,'anika',slot(a,b),time))
+  apply(db,'anika',slot(10,15),time)
+  assert.ok(status(db,'lea',5).free)
+  assert.equal(status(db,'lea',10).free,false)
+  assert.throws(()=>apply(db,'max',borrow,time+5*60000))
+  apply(db,'lea',borrow,time+5*60000)
+  assert.equal(status(db,'lea',5).loan.due,at(10))
+})
+test('A new earlier reservation shortens the deadline without auto-return',()=>{
+  const db=sample()
+  apply(db,'lea',slot(20,30),time)
+  apply(db,'max',borrow,time)
+  assert.equal(status(db).loan.due,at(20))
+  apply(db,'lea',slot(5,10),time)
+  assert.equal(status(db).loan.due,at(5))
+  assert.equal(status(db,'max',45).mine,true)
+  assert.throws(()=>apply(db,'lea',borrow,time+6*60000))
+  apply(db,'max',back,time+6*60000)
+  assert.equal(status(db,'max',6).free,false)
+  assert.equal(status(db,'lea',6).free,true)
+})
+test('Admin can deactivate a loaned item, borrower can still return it',()=>{
+  const db=sample()
+  const change={type:'save',create:false,item:{...db.devices[0],active:false}}
+  assert.throws(()=>apply(db,'lea',change,time))
+  assert.throws(()=>apply(db,'anika',{...change,create:true},time))
+  apply(db,'max',borrow,time)
+  apply(db,'anika',change,time)
+  apply(db,'max',back,time)
+  assert.throws(()=>apply(db,'max',borrow,time))
+  assert.throws(()=>apply(db,'lea',slot(10,20),time))
+})
+test('Invitations and block status are admin-only and blocked accounts cannot act',()=>{
+  const db=sample()
+  const invite={type:'invite',name:'Demo',role:'office',email:'office@demo.test'}
+  const block={type:'block',id:'max',blocked:true}
+  assert.throws(()=>apply(db,'lea',invite,time))
+  assert.throws(()=>apply(db,'max',block,time))
+  assert.throws(()=>apply(db,'anika',{...block,id:'anika'},time))
+  apply(db,'anika',invite,time)
+  assert.throws(()=>apply(db,'anika',invite,time))
+  apply(db,'anika',block,time)
+  assert.throws(()=>member(db,'max'))
+  assert.throws(()=>apply(db,'max',borrow,time))
+  apply(db,'anika',{...block,blocked:false},time)
+  apply(db,'max',borrow,time)
+})
+test('Scanner accepts inventory numbers and first-party device links',()=>{
+  const origin='https://material.example'
+  for(const value of [' cam-001 ',origin+'/?geraet=CAM-001']) assert.equal(scanId(value,origin),device)
+  for(const value of ['','../CAM-001','https://other.example/?geraet=CAM-001',origin+'/?geraet=xx%2Fxx'])
+    assert.equal(scanId(value,origin),'')
+})

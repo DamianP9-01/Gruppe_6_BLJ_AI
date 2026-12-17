@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme:dark;
+  --bg:#091c2c;
+  --surface:#16334a;
+  --soft:#b5cadd;
+  --accent:#74bcff;
+  --ink:#fff;
+  --rule:color-mix(in srgb,var(--soft) 18%,transparent);
+  --bluewash:color-mix(in srgb,var(--accent) 13%,transparent);
+  --green:#63e1b0;
+  --amber:#ffcb79;
+  --error:#ffa6a6;
+  --radius:18px;
+  --width:1140px;
+  font:400 16px/1.5 Inter,Arial,sans-serif;
+  color:var(--ink);
+  background:var(--bg);
+}
+button,input,textarea,select {font:inherit}
+button,.link,.brand,.status,.due {display:inline-flex;align-items:center;gap:9px}
+button {font-weight:700;font-size:14px;justify-content:center;cursor:pointer;transition:background .18s,color .18s,transform .18s}
+button:disabled {opacity:.55;cursor:default}
+button:focus-visible,a:focus-visible,input:focus,textarea:focus,select:focus {outline:3px solid var(--accent);outline-offset:3px}
+svg {flex-shrink:0}
+h1,h2,h3,p,small,strong {overflow-wrap:anywhere}
+h1,h2,h3 {font-weight:700;line-height:1.25;letter-spacing:-.025em}
+h1 {font-size:30px}
+h2 {font-size:23px}
+h3 {font-size:18px}
+p,small,.due {color:var(--soft)}
+small {font-size:13px;display:block;margin-top:4px}
+header {background:var(--surface);border-bottom:1px solid var(--rule)}
+.wrap {width:min(var(--width),92%);margin:auto}
+.bar,.line,.profile,nav,.row,.tabs {display:flex;align-items:center}
+.line,.bar {justify-content:space-between;gap:14px}
+.bar {height:78px}
+.brand {font-size:20px;letter-spacing:-.04em;font-weight:700}
+.brand img {width:41px;border-radius:11px}
+nav {align-self:stretch;gap:clamp(10px,2vw,32px)}
+nav button {height:100%;color:var(--soft);position:relative;font-size:14px}
+.current,.link,.icon {color:var(--accent)}
+nav .current:after {content:"";position:absolute;bottom:0;width:100%;height:3px;background:var(--accent);border-radius:5px 5px 0 0}
+.mobile {display:none}
+.avatar {border-radius:50%;width:40px;height:40px;display:grid;place-items:center;background:var(--bluewash);color:var(--accent);border:1px solid #74bcff55}
+.profile {text-align:left;gap:11px}
+.profile small {font-size:12px;font-weight:400;margin-top:0}
+.profile svg {color:var(--soft)}
+main.wrap {padding:32px 0 68px}
+.primary,.outline,.icon {border-radius:11px;min-height:46px;padding:11px 20px}
+.primary {background:var(--accent);color:#061728}
+.outline {border:1px solid #74bcff88;color:var(--accent);background:transparent}
+.icon {background:var(--bluewash);min-height:36px;padding:8px}
+.link {width:fit-content;font-weight:700;overflow-wrap:anywhere}
+.hero {position:relative;display:flex;align-items:center;overflow:hidden;background:linear-gradient(107deg,var(--surface),#17436b);border:1px solid #74bcff35;border-radius:22px;padding:33px 4%}
+.hero>div {position:relative;z-index:1;width:52%}
+.hero img {position:absolute;right:2%;height:106%;max-width:48%;object-fit:contain}
+.hero h1 {font-size:clamp(32px,3vw,42px);letter-spacing:-.04em}
+.hero p {max-width:390px;margin:10px 0 24px;color:#d1e2f2;line-height:1.55}
+.hero button {font-size:16px;min-height:50px;padding-inline:24px}
+.block {margin-top:32px}
+.block>.line {margin-bottom:17px}
+.switch {display:flex;background:var(--surface);border-radius:11px;padding:4px}
+.switch button,.tabs button {font-size:13px;border-radius:8px;color:var(--soft);padding:8px 14px}
+.switch [aria-pressed=true],.selected {color:var(--accent);background:var(--bluewash)}
+.products {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.card,.row,.panel,.tabs,dialog {background:var(--surface);border-radius:var(--radius);border:1px solid #b5cadd15}
+.card {display:flex;align-items:stretch;text-align:left;flex-direction:column;position:relative;gap:0;overflow:hidden;justify-content:space-between}
+.card .line {border-top:1px solid var(--rule);padding:17px 19px;gap:6px}
+.card small {letter-spacing:.055em;font-size:12px;font-weight:400}
+.card .line svg {color:var(--soft)}
+.product {object-fit:contain;min-width:0}
+.card>.product {width:100%;height:clamp(161px,14vw,195px);padding:25px 12px 5px;background:radial-gradient(ellipse at 50% 62%,#32536e,transparent 74%);transition:transform .2s}
+.status {border-radius:50px;padding:5px 10px;gap:6px;font-weight:700;font-size:12px;width:fit-content;line-height:1.4;background:color-mix(in srgb,currentColor 11%,var(--bg))}
+.status:before {content:"";width:7px;height:7px;border-radius:100%;background:currentColor}
+.status.free {color:var(--green)}
+.status.taken {color:var(--amber)}
+.status.mine {color:var(--accent)}
+.card .status {position:absolute;top:13px;left:13px;z-index:1}
+.count {font-size:14px;color:var(--accent);background:var(--bluewash);vertical-align:middle;border-radius:8px;padding:4px 9px;margin-left:4px}
+.row {padding:14px 22px;gap:22px;flex-wrap:wrap}
+.row .product {width:88px;height:64px}
+.row .outline {min-height:40px;font-size:13px;padding:9px 15px}
+.row .grow {min-width:120px}
+.loanLink {gap:17px;text-align:left;margin-right:auto;justify-content:start}
+.loanLink small {font-weight:400}
+.due {font-size:14px}
+.late,[role=alert] {color:var(--error)}
+.stack {display:flex;flex-direction:column;gap:18px}
+.narrow,.login {margin-inline:auto;max-width:590px}
+.panel {padding:24px}
+.login {max-width:min(420px,92%);margin-block:8vh}
+.login .brand {margin-bottom:10px}
+label {font-weight:700;font-size:14px}
+input:not([type=checkbox]),select,textarea {border:1px solid var(--rule);width:100%;min-width:0;display:block;border-radius:10px;font-size:16px;padding:11px 12px;margin-top:7px;background:var(--bg);font-weight:400}
+input[type=checkbox] {accent-color:var(--accent);width:19px;height:19px}
+.detail>.product {width:100%;height:235px;background:radial-gradient(ellipse,#32536e,transparent 70%)}
+.detail h1 {margin-top:6px}
+.tabs {padding:6px;gap:5px;flex-wrap:wrap}
+.tabs button {flex:1;min-height:42px}
+.tabs button.selected {color:var(--accent)}
+.preview {aspect-ratio:1.5;position:relative;background:var(--surface);border-radius:var(--radius);overflow:hidden}
+.preview video {width:100%;height:100%;object-fit:cover}
+.preview p,.frame {position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px}
+.frame {margin:auto;width:52%;aspect-ratio:1;border:3px solid var(--accent);border-radius:18px;box-shadow:0 0 0 500px #0006}
+dialog {color:var(--ink);margin:auto;width:min(465px,92%);max-height:90dvh;overflow:auto}
+dialog>.stack {padding:24px}
+dialog::backdrop {background:#030d19bd;backdrop-filter:blur(5px)}
+.done {display:grid;place-items:center;align-self:center;border-radius:50%;background:var(--green);color:var(--bg);height:64px;width:64px}
+.label {text-align:center;background:white;color:black;padding:15px;border-radius:10px}
+.label img {width:225px;max-width:100%;margin:auto}
+.offline {text-align:center;padding:10px;background:var(--amber);color:var(--bg);font-weight:700}
+@media(hover:hover) {
+  .card:hover {border-color:var(--accent)}
+  .card:hover img {transform:scale(1.045)}
+  .primary:hover:enabled {background:#9ed2ff}
+  .link:hover,nav button:hover,.loanLink:hover {color:white}
+  .outline:hover:enabled,.icon:hover {background:var(--bluewash)}
+}
+@media(max-width:1120px) {
+  .profile .wide {display:none}
+  nav {gap:16px}
+  nav button {font-size:13px;gap:6px}
+  .products {gap:12px}
+  .card .line {padding:15px 13px}
+  h3 {font-size:16px}
+}
+@media(max-width:940px) {
+  .bar {height:66px}
+  .profile .wide {display:block}
+  nav {position:fixed;bottom:0;left:0;right:0;z-index:5;justify-content:space-around;background:var(--surface);border-top:1px solid var(--rule);gap:0;padding:0 0 env(safe-area-inset-bottom)}
+  nav button {height:70px;flex:1;flex-direction:column;font-size:11px;gap:5px}
+  nav button svg {width:23px;height:23px}
+  nav .current:after {top:0;bottom:auto;width:50px}
+  nav .wide {display:none}
+  .mobile {display:inline}
+  main.wrap {padding:22px 0 calc(105px + env(safe-area-inset-bottom))}
+  .products {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card>.product {height:190px}
+  .hero {padding:28px}
+  .hero img {right:0}
+  .row {gap:15px}
+}
+@media(max-width:650px) {
+  .profile .wide {display:none}
+  .brand {font-size:17px;gap:7px}
+  .brand img,.avatar {width:35px;height:35px}
+  .profile {gap:4px}
+  .wrap {width:calc(100% - 32px)}
+  main.wrap {padding-top:17px}
+  h1 {font-size:26px}
+  h2 {font-size:19px}
+  .hero {padding:21px 18px;border-radius:var(--radius)}
+  .hero h1 {font-size:28px}
+  .hero>div {width:100%}
+  .hero p {width:64%;font-size:13px;line-height:1.45;margin:7px 0 17px}
+  .hero img {width:54%;max-width:235px;height:auto;top:12px;right:-7%}
+  .hero .primary {width:100%;font-size:14px;min-height:44px}
+  .block {margin-top:24px}
+  .block>.line {margin-bottom:13px;gap:5px;flex-wrap:wrap}
+  .switch {padding:3px}
+  .switch button {font-size:11px;padding:7px 8px}
+  .card>.product {height:clamp(121px,33vw,172px);padding:25px 3px 3px}
+  .card h3 {font-size:14px}
+  .card small {font-size:11px}
+  .card .line {padding:12px 10px;gap:2px}
+  .card .line svg {width:15px}
+  .card .status {top:8px;left:8px;font-size:10px;padding:4px 7px}
+  .card .status:before {width:6px;height:6px}
+  .row,.panel,dialog>.stack {padding:16px}
+  .row .product {width:60px;height:44px}
+  .row {gap:12px}
+  .row p,small,.link,.due {font-size:12px}
+  .row .outline {padding-inline:10px}
+  .loanLink {gap:10px}
+  .row .due {width:100%}
+  .row>.outline {width:100%}
+  .line .primary {padding:10px 12px;font-size:13px}
+  .stack {gap:15px}
+  .tabs button {min-width:42%;padding-inline:6px}
+}
+@media(max-width:375px){
+  .switch button {font-size:10px;padding-inline:5px}
+  h2 {font-size:17px}
+  .card .line svg {display:none}
+  nav button {font-size:10px}
+}
+@media print {
+  body,dialog {background:white;color:black}
+  header,main,.offline,dialog .stack>:not(.label),dialog::backdrop {display:none}
+  dialog[open] {position:static;border:0;margin:0;max-height:none}
+  .label {width:60mm;padding:0}
+  .label img {width:38mm}
+}

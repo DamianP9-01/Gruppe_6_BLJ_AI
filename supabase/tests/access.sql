@@ -1,0 +1,75 @@
+-- Run as postgres after migration on an isolated test project. No data is committed.
+begin;
+insert into auth.users(id,email) values
+ ('00000000-0000-4000-a000-000000000001','student@example.test'),
+ ('00000000-0000-4000-a000-000000000002','office@example.test'),
+ ('00000000-0000-4000-a000-000000000003','blocked@example.test');
+update public.profiles set role='office' where email='office@example.test';
+update public.profiles set blocked=true where email='blocked@example.test';
+insert into public.devices(id,name,kind) values ('TEST-CAM','Test','camera');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-a000-000000000001',true);
+select public.book('{"type":"borrow","device":"TEST-CAM"}');
+do $$
+begin
+  if (select count(*) from public.profiles)<>1 then raise exception 'Profile sichtbar'; end if;
+  begin
+    update public.profiles set role='admin';
+    raise exception 'Direkter Schreibzugriff';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.book(jsonb_build_object('type','reserve','device','TEST-CAM',
+      'starts',now()+interval '1 day','ends',now()+interval '2 days'));
+    raise exception 'Reservation ohne Berechtigung';
+  exception when raise_exception then
+    if sqlerrm<>'Reservation nicht erlaubt.' then raise; end if;
+  end;
+end $$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-a000-000000000002',true);
+do $$
+declare
+  slot jsonb:=jsonb_build_object('type','reserve','device','TEST-CAM',
+    'starts',now()+interval '1 day','ends',now()+interval '2 days');
+begin
+  if exists(select from public.loans where device_id='TEST-CAM') then raise exception 'Fremde Ausleihe sichtbar'; end if;
+  if public.inventory()::text like '%00000000-0000-4000-a000-000000000001%' then raise exception 'Fremde ID sichtbar'; end if;
+  begin
+    perform public.book('{"type":"borrow","device":"TEST-CAM"}');
+    raise exception 'Doppelte Ausleihe';
+  exception when raise_exception then
+    if sqlerrm<>'Das Gerät ist bereits ausgeliehen oder reserviert.' then raise; end if;
+  end;
+  perform public.book(slot);
+  begin
+    perform public.book(slot);
+    raise exception 'Doppelte Reservation';
+  exception when raise_exception then
+    if sqlerrm<>'Dieser Zeitraum ist bereits reserviert.' then raise; end if;
+  end;
+end $$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-a000-000000000001',true);
+do $$
+begin
+  if not exists(select from public.loans where device_id='TEST-CAM' and due=now()+interval '1 day') then
+    raise exception 'Frist fehlt';
+  end if;
+end $$;
+select public.book('{"type":"return","device":"TEST-CAM"}');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-a000-000000000002',true);
+select public.book('{"type":"borrow","device":"TEST-CAM"}');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-a000-000000000003',true);
+do $$
+begin
+  if exists(select from public.devices) then raise exception 'Gesperrtes Konto hat Lesezugriff'; end if;
+  begin
+    perform public.inventory();
+    raise exception 'Gesperrtes Konto hat RPC-Zugriff';
+  exception when raise_exception then
+    if sqlerrm<>'Dein Konto ist gesperrt oder fehlt.' then raise; end if;
+  end;
+end $$;
+rollback;
