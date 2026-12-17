@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gruppe 6 – Testseite</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+           background: radial-gradient(circle at top, #193954, #091323 70%);
+           color: white; font: 1rem system-ui, sans-serif; text-align: center; }
+    main { padding: 2rem; }
+    strong { color: #64efc0; letter-spacing: .15em; }
+    h1 { font-size: clamp(2rem, 7vw, 5rem); margin: .3em 0; }
+    button { background: #64efc0; color: #092034; padding: .8rem 1.5rem;
+             border: 0; border-radius: 2rem; font: inherit; cursor: pointer; }
+    output { display: block; margin-top: 1rem; color: #bed3ec; }
+  </style>
+</head>
+<body>
+  <main>
+    <strong>GRUPPE 6 / BLJ AI</strong>
+    <h1>Hallo Welt!</h1>
+    <button type="button">Klick mich</button>
+    <output>Klicks: 0</output>
+  </main>
+  <script>
+    let clicks = 0;
+    document.querySelector('button').addEventListener('click', () => {
+      document.querySelector('output').value = 'Klicks: ' + ++clicks;
+    });
+  </script>
+</body>
+</html>
