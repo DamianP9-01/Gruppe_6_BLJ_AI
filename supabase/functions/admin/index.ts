@@ -1,22 +1,24 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { appOrigin } from './origins.ts'
 
 const url = Deno.env.get('SUPABASE_URL')!
 const key = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default
   ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-const origin = (Deno.env.get('APP_ORIGIN') ?? 'http://localhost:5173').replace(/\/$/, '')
-const headers = {
-  'Access-Control-Allow-Origin': origin ?? '',
-  'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Cache-Control': 'no-store'
-}
-function reply(status: number, error?: string) {
-  return Response.json(error ? {error} : {ok:true}, {headers,status})
-}
+const configuredOrigins = Deno.env.get('APP_ORIGIN')
 
 Deno.serve(async req => {
-  if (!origin || (req.headers.has('origin') && req.headers.get('origin') !== origin))
-    return reply(403,'App-Domain nicht freigegeben.')
+  const origin = appOrigin(url,configuredOrigins,req.headers.get('origin'))
+  if (!origin) return Response.json({error:'App-Domain nicht freigegeben.'},{status:403})
+  const headers = {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Cache-Control': 'no-store',
+    'Vary': 'Origin'
+  }
+  function reply(status: number, error?: string) {
+    return Response.json(error ? {error} : {ok:true}, {headers,status})
+  }
   if (req.method === 'OPTIONS') return new Response('ok',{headers})
   if (req.method !== 'POST') return reply(405,'Nur POST erlaubt.')
   const token = req.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1]

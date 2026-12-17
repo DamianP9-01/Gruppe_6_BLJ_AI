@@ -10,7 +10,7 @@ Stand 17.12.2026 auf `main` – Supabase ist verbunden. Fünf Geräte und das er
 
 1. **Vor der nächsten Schemaänderung** die Migrationshistorie abgleichen. Supabase meldet keine Migrationen, obwohl das Schema existiert. Vergleiche Tabellen, Funktionen, Trigger, Indizes und RLS mit [der Basismigration](supabase/migrations/20261217000100_material.sql). Erst nach bestätigter Übereinstimmung die Basis als angewendet markieren. Kein blindes `db push`.
 2. **Abnahme** mit getrennten Testkonten durchführen. Bei gleichzeitiger Ausleihe darf genau eine Buchung gelingen. Einladung, Passwortvergabe, Sperre, Reservation und Rückgabekontrolle prüfen.
-3. **Veröffentlichung** mit der Gruppe abstimmen. Für `main` ist Vercel vorgesehen. `origin/inp-plattform` enthält einen separaten Railway-Prototyp mit abweichendem Schema. Auf der endgültigen HTTPS-Domain Kamera, Installation und Offline-Start auf iOS und Android testen. Erst danach Etiketten drucken.
+3. **[Railway-Website](https://gruppe6bljai-production.up.railway.app)** auf iOS und Android prüfen. Kamera, Installation und Offline-Start testen. Erst nach Bestätigung der endgültigen Domain Etiketten drucken. `origin/inp-plattform` ist ein separater Prototyp mit abweichendem Schema.
 
 ## Lokal starten
 
@@ -31,5 +31,6 @@ Stand 17.12.2026 auf `main` – Supabase ist verbunden. Fünf Geräte und das er
 
 - `npm test` führt `tests/*.test.mjs` aus. `npm run build` prüft Typen, erstellt `dist/` und generiert den Service Worker. `npm run preview` dient der manuellen Prüfung.
 - Für `npm run test:browser` zuerst mit `VITE_DEMO=true` bauen. Chrome und Port 4173 werden benötigt. Der Test simuliert die Kamera nach jedem Seitenwechsel. [SQL-Zugriffstests](supabase/tests/access.sql) nur in einer isolierten Testdatenbank ausführen.
-- Vor Deployment mit `VITE_DEMO=false` neu bauen. `APP_ORIGIN` (lokal `http://localhost:5173`), Auth Site URL und Weiterleitung `/?einladung=1` abgleichen. Alle `VITE_*`-Werte sind öffentlich. Keine Zugangsdaten, lokalen Umgebungsdateien oder persönlichen Kontodaten einchecken.
+- Railway baut `main` automatisch für `romantic-spontaneity` → `production` → `Gruppe_6_BLJ_AI`. Bei Konfigurationsfehlern die drei öffentlichen [Build-Variablen](README.md#4-frontend-verbinden) im Service prüfen und neu bauen. Keine Zugangsdaten, lokalen Umgebungsdateien oder persönlichen Kontodaten einchecken.
+- Die [Admin-Funktion](README.md#3-geschützte-admin-funktion) separat in Supabase deployen. Bei Domainwechsel `APP_ORIGIN`, Auth Site URL und Weiterleitung `/?einladung=1` abgleichen.
 - Kurze imperative Commit-Titel verwenden. In PRs Tests, offene Punkte, Migrationen und bei UI-Änderungen mobile Screenshots angeben. Diesen Stand bei relevanten Änderungen aktualisieren.

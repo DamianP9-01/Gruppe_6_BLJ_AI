@@ -67,7 +67,7 @@ npx.cmd supabase secrets set APP_ORIGIN=https://material.schule.ch
 npx.cmd supabase functions deploy admin
 ```
 
-`APP_ORIGIN` ist die exakte App-Domain mit Protokoll ohne abschliessenden Schrägstrich. Ohne gesetzte Variable verwendet die Funktion `http://localhost:5173` für die lokale Entwicklung. Für die Veröffentlichung unbedingt die endgültige HTTPS-Adresse setzen. Lokale und produktive Projekte getrennt halten. Die Funktion akzeptiert eine App-Domain pro Projekt. Die Einladung führt zur Passwortvergabe auf dieser Domain.
+`APP_ORIGIN` ersetzt die Vorgaben in [origins.ts](supabase/functions/admin/origins.ts). Eine oder mehrere exakte App-Adressen mit Protokoll und ohne Pfad durch Kommas trennen. Ohne diese Variable erlaubt die Funktion `http://localhost:5173` und nur im Gruppenprojekt zusätzlich die Railway-Adresse aus Schritt 5. Einladungen führen zur Passwortvergabe auf der aufrufenden Domain. Die passende Weiterleitung muss in Supabase Auth freigegeben sein. Änderungen an der Funktion separat in Supabase deployen.
 
 Die Gateway-Prüfung `verify_jwt` ist für diese Funktion deaktiviert. Die Funktion prüft selbst bei jeder Aktion das Bearer-Token über Auth, lädt die aktuelle Rolle und prüft die Sperre. Die [serverseitigen Schlüssel](https://supabase.com/docs/guides/functions/secrets) kommen aus der Laufzeit der Edge Function. Secret Keys und Service-Role-Schlüssel dürfen nie im Frontend, in `VITE_`-Variablen oder im Repository stehen.
 
@@ -83,10 +83,10 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HIER_ERSETZEN
 
 Als Admin einloggen, im Bestand Geräte erfassen und unter «Konten» die Benutzer einladen. Neue Geräte benötigen eine eindeutige, unveränderliche ID aus maximal 40 Zeichen (A–Z, Ziffern, Bindestrich, Unterstrich, Beginn mit Buchstabe oder Ziffer). Optional eine öffentliche HTTPS-Bildadresse aus einer vertrauenswürdigen Quelle eintragen. Ohne Bild verwendet die App die passende lokale Illustration. Inaktive Geräte bleiben für bereits laufende Rückgaben erreichbar.
 
-### 5. Vercel und Installation
+### 5. Railway und Installation
 
-1. Repository in Vercel importieren, das Stammverzeichnis als Root Directory beibehalten, Framework Vite, Build Command `npm run build`, Output Directory `dist`. Node 24 verwenden. Die drei Frontend-Variablen aus Schritt 4 im Ziel-Environment setzen. Bei einer Änderung neu bauen.
-2. Nach dem Deployment Site URL, Redirect URL und `APP_ORIGIN` mit der endgültigen HTTPS-Domain abgleichen. Im Produktionsbuild ohne gültige Konfiguration erscheint eine Fehlermeldung. Der Demomodus muss ausdrücklich aktiviert werden.
+1. Railway baut die [Materialausleihe](https://gruppe6bljai-production.up.railway.app) aus GitHub `main`. Im Projekt `romantic-spontaneity` unter `production` → `Gruppe_6_BLJ_AI` → `Variables` alle drei Werte aus Schritt 4 mit `VITE_DEMO=false` hinterlegen. Die lokale `.env.local` bleibt auf dem Entwicklungsrechner. Vite übernimmt die Werte beim Build. Nach Änderungen neu bauen und den aktiven Commit prüfen.
+2. Die Anmeldung in einem privaten Fenster prüfen. Erscheint die alte Konfigurationsmeldung nur im normalen Browser, alle Tabs der Website und die installierte App schliessen und die Website online neu öffnen. Für Einladungen die Site URL, die erlaubte Weiterleitung `https://gruppe6bljai-production.up.railway.app/?einladung=1` und die Domains aus Schritt 3 abgleichen.
 3. Im Admin-Bestand pro Gerät «QR-Code» wählen. Die URL folgt dem Muster `https://material.schule.ch/?geraet=CAM-001`. Erst auf der endgültigen Domain drucken. Die URL bleibt beim Login erhalten. Jede Änderung der Domain erfordert neue Etiketten.
 4. Android mit Chrome öffnen und im Menü die App installieren bzw. zum Startbildschirm hinzufügen. Auf iOS in Safari über «Teilen» → «Zum Home-Bildschirm» hinzufügen und als Web-App öffnen. Kamerazugriff erlauben. Für Smartphones HTTPS verwenden. Eine LAN-Adresse über unverschlüsseltes HTTP reicht für die Kamera in der Regel nicht aus.
 5. Die App einmal online laden. Der Service Worker wird nur im Produktionsbuild registriert. Er speichert die Oberfläche und lokale Assets. Bei fehlendem Netz erscheint ein Hinweis und Buchungen sind deaktiviert. Nach einem Offline-Neustart können Anmeldung und Bestandsanzeige erst mit Netz aktualisiert werden.
