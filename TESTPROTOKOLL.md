@@ -1,0 +1,58 @@
+# Materialausleihe · Prüfprotokoll und Betrieb
+
+**Stand 17. Dezember 2026.** Dieses Protokoll trennt Datenbank- und Containertests von der noch ausstehenden Abnahme mit echten Endgeräten. Alle Tests verwenden fiktive Daten. Keine Passwörter oder Backups im Repository speichern.
+
+## Nachweise
+
+| Prüfung | Erwartung | Nachweis und Ergebnis |
+|---|---|---|
+| App und Container | Tests und Build erfolgreich, /health liefert ok, Startseite enthält HTML | [Lauf auf main](https://github.com/DamianP9-01/Gruppe_6_BLJ_AI/actions/runs/50046494219) bestanden |
+| Übernahme der Geräte | Alle fünf Testgeräte bleiben erhalten | 5 im Archiv, 5 im App-Schema, bestanden |
+| Anonyme Zugriffe | book nicht ausführbar | Berechtigungsprüfung in PostgreSQL bestanden |
+| Lernende | Eigene Ausleihe und Rückgabe erlaubt, Reservation und direkte Rollenänderung verweigert | Datenbanktest mit Rollback bestanden |
+| Geschäftsstelle | Eigene Reservation erlaubt, Doppelbuchungen verweigert | Datenbanktest mit Rollback bestanden |
+| Gesperrtes Profil | Kein Inventarzugriff | Datenbanktest bestanden |
+| Temporäre Wiederherstellung | Original und Kopie der Geräte sind gleich | 5 von 5 Zeilen identisch, SQL-Transaktion zurückgerollt |
+| Überwachung | Ausfall und langsame Antwort lösen Alarm aus, nächste gute Antwort hebt ihn auf | Lokaler Simulationstest bestanden |
+| Backup-Schutz | Fehlende Konfiguration und falsche Prüfsumme stoppen den Vorgang | Lokaler Test bestanden |
+| Externe Wiederherstellung | Alle vier Tabellen nach Export in zweiter Datenbank identisch | Ergebnis im Actions-Lauf „INP Restore“ dieses Branches kontrollieren. Nur Testdaten |
+| Admin-Funktion | Aufruf durch Admin erfolgreich, durch student abgewiesen | Bereitstellung gesehen, End-to-End-Test offen |
+
+## Testbetrieb ohne Hosting
+
+Die App-Tests in supabase/tests/access.sql benutzen temporäre Nutzer. Auf einem leeren Teststand ausführen. Die Datei setzt voraus, dass es keine anderen aktiven Ausleihen gibt. ROLLBACK verwirft die Testkonten. Die Tests ersetzen keinen realen Anmeldevorgang.
+
+Der Workflow „INP Restore“ erzeugt einen lokalen PostgreSQL-Cluster auf dem Runner. Er verwendet das App-Schema und eine minimale Nachbildung von Auth mit fiktiven Identitäten. Das Skript exportiert profiles, devices, loans und reservations mit pg_dump und verifiziert das Archiv mit pg_restore und SHA-256. Es vergleicht nach dem Import sämtliche Zeilen und Spalten beider Testdatenbanken. Der Cluster wird anschliessend verworfen. Es gibt keine Verbindung zur Schul-Datenbank und keine veröffentlichten Dumps.
+
+## Zeitpläne auf einem verwalteten Windows-Rechner
+
+Voraussetzungen sind Python ab 3.11, passende PostgreSQL-Clientprogramme im PATH und zwei getrennte, geschützte Zielordner. Die Aufgaben laufen im Kontext des angemeldeten Kontos. Für Dauerbetrieb einen ständig verfügbaren Schulrechner oder ein freigegebenes Dienstkonto vorsehen. Zeitzone Europe/Zurich prüfen.
+
+1. Nur geprüften Code aus einem festen Verzeichnis verwenden. Die Zielordner ausserhalb des Repos auf verschlüsseltem Speicher mit eingeschränkten Zugriffsrechten anlegen.
+2. Für den Backup-Benutzer PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSFILE und PGSSLROOTCERT dauerhaft im Ausführungskonto konfigurieren. Host und Port des direkten Zugangs oder Session Poolers verwenden. TLS-Hostprüfung muss erfolgreich sein. Keine Schlüssel in Kommandozeile oder Git speichern.
+3. Einmal manuell ausführen, Archiv prüfen und auf einem getrennten, leeren Testsystem wiederherstellen. Zuerst dieselbe Migration einspielen und die benötigten Auth-IDs und automatisch erstellten Profile abgleichen. Bei vorhandenen Profilen keinen direkten Import starten. Der Export enthält nur Anwendungsdaten. Auth, Storage, Funktionen, Einstellungen und Schema brauchen eigene Sicherungen. Keine echten Personendaten in öffentliche Testläufe übertragen.
+4. Die Befehle ohne -Aktivieren zeigen nur die Vorschau. Erst nach erfolgreicher lokaler Probe -Aktivieren ergänzen. Bestehende Aufgaben werden nicht automatisch überschrieben.
+
+~~~powershell
+python inp_backup.py export D:\INP-Sicherung
+python inp_backup.py verify D:\INP-Sicherung\ORDNERNAME\app.dump
+.\inp_zeitplan.ps1 -Modus Backup -Ordner D:\INP-Sicherung
+.\inp_zeitplan.ps1 -Modus Monitoring -Ordner D:\INP-Status -Origin https://app.example.org
+~~~
+
+**Backup** läuft täglich um 20 Uhr Ortszeit. Keine automatische Löschung. Sieben geprüfte Tagesstände nach Schulvorgabe aufbewahren, ältere erst nach erfolgreicher Kontrolle bereinigen. Fehler melden, wenn ein Lauf fehlschlägt oder die jüngste Sicherung älter als 26 Stunden ist. Prüfsummen erkennen Übertragungsfehler, bieten keinen Schutz gegen absichtliche Veränderungen.
+
+**Monitoring** alle fünf Minuten von einer unabhängigen Maschine ausführen. Die Beispieldomain durch die echte HTTPS-Adresse ersetzen. Erwartet werden HTTP 200 und ok auf /health innerhalb von drei Sekunden. Nach zwei Problemen erzeugt das Skript ALARM und Exitcode 2, bei Erholung RECOVERED. Status und Verlauf stehen im Zielordner unter status.json und checks.jsonl. Für externe Meldungen den freigegebenen Alarmdienst an diese Ereignisse anbinden. Ohne Anbindung erfolgt kein Versand. Logs regelmässig rotieren.
+
+## Offene Abnahme
+
+| Test | Soll | Ist / Datum / Kürzel |
+|---|---|---|
+| Login, Einladung, Logout | Auth leitet auf freigegebene HTTPS-Origin zurück | offen |
+| Admin und Rollen | Nur Admin kann Benutzer verwalten | offen |
+| Kamera und QR-Code | Scan führt zum richtigen Gerät, keine Buchung allein durch Öffnen | offen |
+| Zwei Handys gleichzeitig | Genau eine erfolgreiche Ausleihe | offen |
+| Rückgabe | Gerät frei, Prüfung im Adminbereich möglich | offen |
+| PWA | Auf Startbildschirm installieren, schliessen und erneut öffnen | offen |
+| Überwachung | Alarm und Entwarnung erreichen die vereinbarte Stelle | offen |
+| Wiederherstellung | Getrenntes Testziel, Übereinstimmung, Zeit und Freigabe dokumentiert | offen |
