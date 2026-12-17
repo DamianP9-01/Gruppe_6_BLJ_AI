@@ -1,6 +1,6 @@
 # Gruppe_6_BLJ_AI_Projekt – Materialausleihe
 
-Die App verwaltet Geräte im Basislehrjahr Mediamatik. Alle Befehle in dieser Anleitung laufen im Stammverzeichnis des Git-Repositories, in dem `package.json` liegt. Die Web-App erwartet die Domainwurzel `/` und eine feste HTTPS-Adresse für die Geräteetiketten.
+Die App verwaltet Geräte im Basislehrjahr Mediamatik. Alle Befehle in dieser Anleitung laufen im Stammverzeichnis des Git-Repositories, in dem `package.json` liegt. Die Web-App erwartet die Domainwurzel `/` und eine feste HTTPS-Adresse für die Geräteetiketten. Den aktuellen Projektstand und die nächsten Prüfungen findest du in [AGENTS.md](AGENTS.md).
 
 ## Sofort ausprobieren
 
@@ -14,11 +14,11 @@ Voraussetzungen sind Node.js ab 22.18 (empfohlen 24 LTS), npm und für die Insta
 
 ```powershell
 if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
-npm.cmd install
+npm.cmd ci
 npm.cmd run dev
 ```
 
-Öffne die angezeigte Adresse, normalerweise http://localhost:5173. Die Kopie der Beispielkonfiguration startet mit `VITE_DEMO=true`. Eine vorhandene `.env.local` beibehalten. Beim ersten erfolgreichen Installieren die erzeugte `package-lock.json` mit dem Quellcode versionieren. Danach ist `npm ci` für reproduzierbare Installationen geeignet.
+Öffne die angezeigte Adresse, normalerweise http://localhost:5173. Die Kopie der Beispielkonfiguration startet mit `VITE_DEMO=true`. Eine vorhandene `.env.local` beibehalten. Falls dort bereits `VITE_DEMO=false` steht, arbeitet die App mit echten Daten. Für einen separaten Demo-Start kannst du `$env:VITE_DEMO='true'` vor `npm.cmd run dev` in einem neuen PowerShell-Fenster setzen. Schliesse das Fenster danach.
 
 | Konto | Rolle | E-Mail |
 | --- | --- | --- |
@@ -29,6 +29,8 @@ npm.cmd run dev
 Alle Demokonten haben das Testpasswort `Material2026Demo`. Auch im Demo-Adminbereich hinzugefügte Konten verwenden dieses Passwort. Der Demomodus versendet keine E-Mails. Alle Daten liegen im lokalen Browserspeicher und können dort geändert werden. Die Rolle wechselt auch in anderen Tabs desselben Ursprungs. Für einen Neustart die Website-Daten der Demo löschen. Echte Personen- und Inventardaten nur in der eingerichteten Supabase-Version verwenden.
 
 ## Supabase einrichten
+
+**Bestehendes Gruppenprojekt:** Tabellen, Rollenregeln, Admin-Funktion und erstes Admin-Konto sind bereits eingerichtet. Für einen neuen Rechner direkt mit [Schritt 4](#4-frontend-verbinden) fortfahren. Die Ersteinrichtung und die Basismigration nur auf einem leeren Projekt ausführen. Im Gruppenprojekt vor weiteren Migrationen die lokale und die entfernte Migrationshistorie abgleichen.
 
 ### 1. Projekt und Auth
 
@@ -65,7 +67,7 @@ npx.cmd supabase secrets set APP_ORIGIN=https://material.schule.ch
 npx.cmd supabase functions deploy admin
 ```
 
-`APP_ORIGIN` ist die exakte App-Domain mit Protokoll ohne abschliessenden Schrägstrich. Für einen separaten lokalen Test mit Supabase `http://localhost:5173` verwenden. Lokale und produktive Projekte getrennt halten. Die Funktion akzeptiert eine App-Domain pro Projekt. Die Einladung führt zur Passwortvergabe auf dieser Domain.
+`APP_ORIGIN` ist die exakte App-Domain mit Protokoll ohne abschliessenden Schrägstrich. Ohne gesetzte Variable verwendet die Funktion `http://localhost:5173` für die lokale Entwicklung. Für die Veröffentlichung unbedingt die endgültige HTTPS-Adresse setzen. Lokale und produktive Projekte getrennt halten. Die Funktion akzeptiert eine App-Domain pro Projekt. Die Einladung führt zur Passwortvergabe auf dieser Domain.
 
 Die Gateway-Prüfung `verify_jwt` ist für diese Funktion deaktiviert. Die Funktion prüft selbst bei jeder Aktion das Bearer-Token über Auth, lädt die aktuelle Rolle und prüft die Sperre. Die [serverseitigen Schlüssel](https://supabase.com/docs/guides/functions/secrets) kommen aus der Laufzeit der Edge Function. Secret Keys und Service-Role-Schlüssel dürfen nie im Frontend, in `VITE_`-Variablen oder im Repository stehen.
 

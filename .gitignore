@@ -6,3 +6,6 @@ Demo.html
 !.env.example
 supabase/.temp/
 supabase/.branches/
+# Restore these project skills from skills-lock.json.
+/.agents/skills/supabase/
+/.agents/skills/supabase-postgres-best-practices/

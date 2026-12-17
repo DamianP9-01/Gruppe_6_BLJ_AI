@@ -1,0 +1,35 @@
+# Repository Guidelines
+
+## Einstieg
+
+Die Materialausleihe ist eine mobile React-PWA für das Basislehrjahr Mediamatik. Arbeite im Git-Stammverzeichnis mit `package.json` (ursprünglich `KI-Woche/dev`). Prüfe zuerst `git status -sb` und `git log -3 --oneline`. Bewahre lokale Änderungen. [README.md](README.md) enthält Einrichtung und Abnahmetests.
+
+## Projektstand und nächste Aufgaben
+
+Stand 17.12.2026 auf `main` – Supabase ist verbunden. Fünf Geräte und das erste bestätigte App-Admin-Konto existieren. Die Edge Function `admin` ist aktiv. Registrierung erfolgt per Einladung. Keine erneute Ersteinrichtung durchführen.
+
+1. **Vor der nächsten Schemaänderung** die Migrationshistorie abgleichen. Supabase meldet keine Migrationen, obwohl das Schema existiert. Vergleiche Tabellen, Funktionen, Trigger, Indizes und RLS mit [der Basismigration](supabase/migrations/20261217000100_material.sql). Erst nach bestätigter Übereinstimmung die Basis als angewendet markieren. Kein blindes `db push`.
+2. **Abnahme** mit getrennten Testkonten durchführen. Bei gleichzeitiger Ausleihe darf genau eine Buchung gelingen. Einladung, Passwortvergabe, Sperre, Reservation und Rückgabekontrolle prüfen.
+3. **Veröffentlichung** mit der Gruppe abstimmen. Für `main` ist Vercel vorgesehen. `origin/inp-plattform` enthält einen separaten Railway-Prototyp mit abweichendem Schema. Auf der endgültigen HTTPS-Domain Kamera, Installation und Offline-Start auf iOS und Android testen. Erst danach Etiketten drucken.
+
+## Lokal starten
+
+- Node.js 22.18+ (empfohlen 24 LTS), `npm ci`, dann `npm run dev`. In PowerShell funktioniert auch `npm.cmd`.
+- **Demo:** Nur bei fehlender `.env.local` die `.env.example` kopieren. Mit `VITE_DEMO=true` Gerät `CAM-001` testen und über den Avatar die Rolle wechseln. Alle Tabs desselben Ursprungs teilen den Demostand. `Demo.html` ist eine separate Momentaufnahme.
+- **Echte Daten:** Bestehende `.env.local` erhalten. Auf neuen Rechnern [README Schritt 4](README.md#4-frontend-verbinden) befolgen. `VITE_DEMO=false`, `VITE_SUPABASE_URL` und `VITE_SUPABASE_PUBLISHABLE_KEY` setzen. Vite neu starten. Projekt-ID vor Schreibzugriffen prüfen (`stjuchszfovtijydqmqk`).
+- Supabase-Skills bei Bedarf mit `npx skills install --frozen-lockfile` wiederherstellen. MCP-Anmeldung pro Rechner mit `codex mcp list` prüfen. Sie ersetzt keine App-Anmeldung.
+
+## Code und Regeln
+
+- `src/main.tsx` steuert Navigation und Sitzung, `src/ui.tsx` Scanner und Etiketten, `src/manage.tsx` Reservationen und Administration. Geräte-Links wie `/?geraet=CAM-001` müssen die Anmeldung überstehen.
+- `src/api.ts` lädt `inventory`, bucht über `book` und sendet Admin-Aktionen an `supabase/functions/admin/index.ts`. Halte `src/model.ts`, `src/demo.ts` und PostgreSQL synchron. Neue Änderungen als eigene Migrationen unter `supabase/migrations/` ablegen.
+- Nur `office` und `admin` reservieren. Im Intervall `[Start, Ende)` darf nur die reservierende Person ausleihen. Die nächste Reservation setzt die Frist. Keine automatische Rückgabe. Beide Rückgabewege beenden die eigene Ausleihe sofort, auch bei deaktivierten Geräten. Die spätere Kontrolle betrifft nur diese Ausleihe.
+- RLS, Gerätesperren und Datenbankregeln gegen Doppelbuchungen erhalten. Bei `verify_jwt=false` muss die Admin-Funktion selbst Token, Rolle und Sperrstatus prüfen. Nur statische Dateien cachen. Offline keine Buchungen.
+- Schweizer Standarddeutsch, striktes TypeScript, zwei Leerzeichen, einfache Anführungszeichen, keine abschliessenden Semikolons. Komponenten in PascalCase, Funktionen in camelCase. Designvariablen in `src/style.css`, Bilder in `public/`.
+
+## Tests und Übergabe
+
+- `npm test` führt `tests/*.test.mjs` aus. `npm run build` prüft Typen, erstellt `dist/` und generiert den Service Worker. `npm run preview` dient der manuellen Prüfung.
+- Für `npm run test:browser` zuerst mit `VITE_DEMO=true` bauen. Chrome und Port 4173 werden benötigt. Der Test simuliert die Kamera nach jedem Seitenwechsel. [SQL-Zugriffstests](supabase/tests/access.sql) nur in einer isolierten Testdatenbank ausführen.
+- Vor Deployment mit `VITE_DEMO=false` neu bauen. `APP_ORIGIN` (lokal `http://localhost:5173`), Auth Site URL und Weiterleitung `/?einladung=1` abgleichen. Alle `VITE_*`-Werte sind öffentlich. Keine Zugangsdaten, lokalen Umgebungsdateien oder persönlichen Kontodaten einchecken.
+- Kurze imperative Commit-Titel verwenden. In PRs Tests, offene Punkte, Migrationen und bei UI-Änderungen mobile Screenshots angeben. Diesen Stand bei relevanten Änderungen aktualisieren.
