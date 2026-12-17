@@ -8,7 +8,7 @@ Die Materialausleihe ist eine mobile React-PWA für das Basislehrjahr Mediamatik
 
 Stand 17.12.2026 auf `main` – Supabase ist verbunden. Fünf Geräte und das erste bestätigte App-Admin-Konto existieren. Die Edge Function `admin` ist aktiv. Registrierung erfolgt per Einladung. Keine erneute Ersteinrichtung durchführen.
 
-1. **Vor der nächsten Schemaänderung** die Migrationshistorie abgleichen. Supabase meldet keine Migrationen, obwohl das Schema existiert. Vergleiche Tabellen, Funktionen, Trigger, Indizes und RLS mit [der Basismigration](supabase/migrations/20261217000100_material.sql). Erst nach bestätigter Übereinstimmung die Basis als angewendet markieren. Kein blindes `db push`.
+1. **Migrationsstand** – Tabellen, Funktionen, Trigger, Indizes und RLS wurden am 17.12.2026 mit [der Basismigration](supabase/migrations/20261217000100_material.sql) abgeglichen. Die Basis ist als angewendet registriert. Die Migration [delete_unused_accounts](supabase/migrations/20261217151108_delete_unused_accounts.sql) ist aktiv. Vor weiteren Änderungen die Migrationshistorie prüfen.
 2. **Abnahme** mit getrennten Testkonten durchführen. Bei gleichzeitiger Ausleihe darf genau eine Buchung gelingen. Einladung, Passwortvergabe, Sperre, Reservation und Rückgabekontrolle prüfen.
 3. **[Railway-Website](https://gruppe6bljai-production.up.railway.app)** auf iOS und Android prüfen. Kamera, Installation und Offline-Start testen. Erst nach Bestätigung der endgültigen Domain Etiketten drucken. `origin/inp-plattform` ist ein separater Prototyp mit abweichendem Schema.
 
@@ -25,6 +25,7 @@ Stand 17.12.2026 auf `main` – Supabase ist verbunden. Fünf Geräte und das er
 - `src/api.ts` lädt `inventory`, bucht über `book` und sendet Admin-Aktionen an `supabase/functions/admin/index.ts`. Halte `src/model.ts`, `src/demo.ts` und PostgreSQL synchron. Neue Änderungen als eigene Migrationen unter `supabase/migrations/` ablegen.
 - Nur `office` und `admin` reservieren. Im Intervall `[Start, Ende)` darf nur die reservierende Person ausleihen. Die nächste Reservation setzt die Frist. Keine automatische Rückgabe. Beide Rückgabewege beenden die eigene Ausleihe sofort, auch bei deaktivierten Geräten. Die spätere Kontrolle betrifft nur diese Ausleihe.
 - RLS, Gerätesperren und Datenbankregeln gegen Doppelbuchungen erhalten. Bei `verify_jwt=false` muss die Admin-Funktion selbst Token, Rolle und Sperrstatus prüfen. Nur statische Dateien cachen. Offline keine Buchungen.
+- Konten nur über die Admin-Funktion und Supabase Auth löschen. Das eigene Konto und die Historie von Ausleihen, Reservationen und Kontrollen schützen. Nur das Profil darf bei der Kontolöschung automatisch mitgelöscht werden.
 - Schweizer Standarddeutsch, striktes TypeScript, zwei Leerzeichen, einfache Anführungszeichen, keine abschliessenden Semikolons. Komponenten in PascalCase, Funktionen in camelCase. Designvariablen in `src/style.css`, Bilder in `public/`.
 
 ## Tests und Übergabe
@@ -32,5 +33,5 @@ Stand 17.12.2026 auf `main` – Supabase ist verbunden. Fünf Geräte und das er
 - `npm test` führt `tests/*.test.mjs` aus. `npm run build` prüft Typen, erstellt `dist/` und generiert den Service Worker. `npm run preview` dient der manuellen Prüfung.
 - Für `npm run test:browser` zuerst mit `VITE_DEMO=true` bauen. Chrome und Port 4173 werden benötigt. Der Test simuliert die Kamera nach jedem Seitenwechsel. [SQL-Zugriffstests](supabase/tests/access.sql) nur in einer isolierten Testdatenbank ausführen.
 - Railway baut `main` automatisch für `romantic-spontaneity` → `production` → `Gruppe_6_BLJ_AI`. Bei Konfigurationsfehlern die drei öffentlichen [Build-Variablen](README.md#4-frontend-verbinden) im Service prüfen und neu bauen. Keine Zugangsdaten, lokalen Umgebungsdateien oder persönlichen Kontodaten einchecken.
-- Die [Admin-Funktion](README.md#3-geschützte-admin-funktion) separat in Supabase deployen. Bei Domainwechsel `APP_ORIGIN`, Auth Site URL und Weiterleitung `/?einladung=1` abgleichen.
+- Die [Admin-Funktion](README.md#3-geschützte-admin-funktion) separat in Supabase deployen. Version 5 unterstützt die Kontolöschung. Einladungen führen auch beim Versand aus der lokalen App zur Railway-Website. Bei Domainwechsel die erste HTTPS-Adresse in `APP_ORIGIN`, Auth Site URL und Weiterleitung `/?einladung=1` abgleichen.
 - Kurze imperative Commit-Titel verwenden. In PRs Tests, offene Punkte, Migrationen und bei UI-Änderungen mobile Screenshots angeben. Diesen Stand bei relevanten Änderungen aktualisieren.

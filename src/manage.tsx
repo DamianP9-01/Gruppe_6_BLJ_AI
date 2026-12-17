@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { kinds, roles, type Device, type Role, type Action, type Snapshot } from './model'
-import { Icon, date, Deadline, Label, Picture, Status } from './ui'
+import { Icon, date, Deadline, Label, Modal, Picture, Status } from './ui'
 import { demo } from './api'
 
 export type Controls = {
@@ -51,6 +51,9 @@ export function AdminSheet({sheet,...props}:Controls & {sheet:Sheet}){
 
 export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>void}){
   const [tab,setTab]=useState(0)
+  const [deleteId,setDeleteId]=useState<string|null>(null)
+  const target=data.profiles.find(p=>p.id===deleteId && p.id!==data.me.id)
+  const cancelDelete=()=>setDeleteId(null)
   const active=data.loans.filter(l=>!l.returned)
   const pending=data.loans.filter(l=>l.returned&&!l.checked)
   const tabs=['Bestand','Ausleihen','Kontrollen','Konten']
@@ -75,7 +78,20 @@ export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>v
       </div>)}
     </>}
     {tab===3&&data.profiles.map(p=><div className="row" key={p.id}><div className="grow"><h3>{p.name}</h3><p>{p.email}</p></div><span>{roles[p.role]}{p.blocked?' · Gesperrt':''}</span>
-      {data.me.id!==p.id&&<button className="outline" disabled={disabled} onClick={()=>run({type:'block',id:p.id,blocked:!p.blocked},p.blocked?'Konto entsperrt':'Konto gesperrt')}>{p.blocked?'Entsperren':'Sperren'}</button>}</div>)}
+      {data.me.id!==p.id&&<div className="flex gap-2">
+        <button className="outline" disabled={disabled} onClick={()=>run({type:'block',id:p.id,blocked:!p.blocked},p.blocked?'Konto entsperrt':'Konto gesperrt')}>{p.blocked?'Entsperren':'Sperren'}</button>
+        <button className="outline danger" disabled={disabled} onClick={()=>setDeleteId(p.id)}>Löschen</button>
+      </div>}</div>)}
+    {target&&<Modal title="Konto löschen?" close={cancelDelete}>
+      <div><h3>{target.name}</h3><p>{target.email} · {roles[target.role]}</p></div>
+      <p>Das Konto wird endgültig gelöscht. Der Einladungslink wird ungültig. Danach kannst du die Person erneut einladen.</p>
+      <p>Konten mit Ausleihen, Reservationen oder Rückgabekontrollen kannst du nur sperren.</p>
+      <button className="outline" onClick={cancelDelete}>Abbrechen</button>
+      <button className="primary danger" disabled={disabled} onClick={()=>{
+        cancelDelete()
+        run({type:'deleteAccount',id:target.id},'Konto gelöscht')
+      }}>Endgültig löschen</button>
+    </Modal>}
   </section>
 }
 

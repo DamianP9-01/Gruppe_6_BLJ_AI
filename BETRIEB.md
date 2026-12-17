@@ -6,7 +6,7 @@ Stand vom 17. Dezember 2026 · INP · Testumgebung
 
 Die Supabase-Testdatenbank in Zürich enthält fünf Beispielgeräte. Das App-Schema aus `supabase/migrations/20261217000100_material.sql` wurde im SQL Editor in einer Transaktion eingerichtet. Die vorherigen vier Testtabellen liegen im nichtöffentlichen Schema `inp_archive`. Die Geräte wurden mit ihren bisherigen IDs übernommen. Der frühere Testserver vom Branch inp-plattform gehört nicht in die Vite-App.
 
-**Wichtig für die INA** – Die manuell angewandte Migration ist damit noch nicht in der CLI-Historie registriert. Kein blindes `db push` gegen dieses Projekt ausführen. Vor weiteren Migrationen Projekt und Versionsliste mit `supabase migration list` prüfen, Schema vergleichen und erst bei Übereinstimmung die Version 20261217000100 als angewandt markieren. Neue, leere Testprojekte verwenden die reguläre Migration. In der App heissen die Rollen student, office und admin. Die Rückgabe gibt das Gerät sofort frei. Die Admin-Kontrolle erfolgt anschliessend.
+**Migrationsstand** – Nach dem Schemaabgleich wurde die Basismigration 20261217000100 als angewandt registriert. Die Migration 20261217151108 ermöglicht die Löschung von Konten ohne Buchungs- oder Kontrollhistorie. Vor weiteren Migrationen Projekt und Versionsliste mit `supabase migration list` prüfen. Neue, leere Testprojekte verwenden alle Migrationen in aufsteigender Reihenfolge. In der App heissen die Rollen student, office und admin. Die Rückgabe gibt das Gerät sofort frei. Die Admin-Kontrolle erfolgt anschliessend.
 
 ## Systemarchitektur
 

@@ -72,4 +72,29 @@ begin
     if sqlerrm<>'Dein Konto ist gesperrt oder fehlt.' then raise; end if;
   end;
 end $$;
+reset role;
+do $$
+declare
+  unused uuid := '00000000-0000-4000-a000-000000000003';
+  inspector uuid := gen_random_uuid();
+  reserved uuid := gen_random_uuid();
+  target uuid;
+begin
+  delete from auth.users where id=unused;
+  if exists(select from public.profiles where id=unused) then raise exception 'Profil nicht gelöscht'; end if;
+  insert into auth.users(id,email) values(inspector,'blocked@example.test');
+  insert into auth.users(id,email) values(reserved,'reservation@example.test');
+  insert into public.reservations(device_id,user_id,starts,ends)
+    values('TEST-CAM',reserved,now()-interval '2 days',now()-interval '1 day');
+  update public.loans set checked=now(),checked_by=inspector where device_id='TEST-CAM' and returned is not null;
+  foreach target in array array[inspector,reserved,'00000000-0000-4000-a000-000000000001'::uuid,
+    '00000000-0000-4000-a000-000000000002'::uuid] loop
+    begin
+      delete from auth.users where id=target;
+      raise exception 'Konto mit Historie gelöscht';
+    exception when foreign_key_violation then null;
+    end;
+    if not exists(select from public.profiles where id=target) then raise exception 'Profil fehlt'; end if;
+  end loop;
+end $$;
 rollback;

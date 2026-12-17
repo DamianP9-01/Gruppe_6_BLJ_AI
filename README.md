@@ -49,7 +49,7 @@ npx.cmd supabase link --project-ref PROJEKTREFERENZ
 npx.cmd supabase db push
 ```
 
-Alternativ den Inhalt von `supabase/migrations/20261217000100_material.sql` genau einmal im SQL Editor eines leeren Projekts ausführen. Die Migration erstellt die Tabellen, einen Profil-Trigger sowie die [RLS-Regeln](https://supabase.com/docs/guides/database/postgres/row-level-security). Neue Profile beginnen als Lernende. Die Rolle wird nicht aus änderbaren Auth-Metadaten übernommen.
+Alternativ die Dateien aus `supabase/migrations/` in aufsteigender Reihenfolge genau einmal im SQL Editor eines leeren Projekts ausführen. Die Basismigration erstellt die Tabellen, einen Profil-Trigger sowie die [RLS-Regeln](https://supabase.com/docs/guides/database/postgres/row-level-security). Neue Profile beginnen als Lernende. Die Rolle wird nicht aus änderbaren Auth-Metadaten übernommen.
 
 Unter Authentication → Users das erste Konto mit der eigenen E-Mail und einem eindeutigen starken Passwort anlegen und die Adresse bestätigen. Die UUID aus der Benutzerliste kopieren. Im SQL Editor den Platzhalter ersetzen und prüfen, dass genau eine Zeile mit der erwarteten E-Mail zurückkommt.
 
@@ -67,7 +67,9 @@ npx.cmd supabase secrets set APP_ORIGIN=https://material.schule.ch
 npx.cmd supabase functions deploy admin
 ```
 
-`APP_ORIGIN` ersetzt die Vorgaben in [origins.ts](supabase/functions/admin/origins.ts). Eine oder mehrere exakte App-Adressen mit Protokoll und ohne Pfad durch Kommas trennen. Ohne diese Variable erlaubt die Funktion `http://localhost:5173` und nur im Gruppenprojekt zusätzlich die Railway-Adresse aus Schritt 5. Einladungen führen zur Passwortvergabe auf der aufrufenden Domain. Die passende Weiterleitung muss in Supabase Auth freigegeben sein. Änderungen an der Funktion separat in Supabase deployen.
+`APP_ORIGIN` ersetzt die Vorgaben in [origins.ts](supabase/functions/admin/origins.ts). Eine oder mehrere exakte App-Adressen mit Protokoll und ohne Pfad durch Kommas trennen. Ohne diese Variable erlaubt die Funktion `http://localhost:5173` und nur im Gruppenprojekt zusätzlich die Railway-Adresse aus Schritt 5.
+
+Einladungen im Gruppenprojekt führen auch beim Versand aus der lokalen App zu `https://gruppe6bljai-production.up.railway.app/?einladung=1`. Bei gesetztem `APP_ORIGIN` gilt die erste öffentliche HTTPS-Adresse als Ziel. Fehlt sie, stoppt der Versand im Gruppenprojekt. Bei einem Domainwechsel auch die Site URL und die erlaubte Weiterleitung mit `/?einladung=1` in Supabase Auth aktualisieren. Änderungen an der Funktion separat in Supabase deployen.
 
 Die Gateway-Prüfung `verify_jwt` ist für diese Funktion deaktiviert. Die Funktion prüft selbst bei jeder Aktion das Bearer-Token über Auth, lädt die aktuelle Rolle und prüft die Sperre. Die [serverseitigen Schlüssel](https://supabase.com/docs/guides/functions/secrets) kommen aus der Laufzeit der Edge Function. Secret Keys und Service-Role-Schlüssel dürfen nie im Frontend, in `VITE_`-Variablen oder im Repository stehen.
 
@@ -82,6 +84,10 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HIER_ERSETZEN
 ```
 
 Als Admin einloggen, im Bestand Geräte erfassen und unter «Konten» die Benutzer einladen. Neue Geräte benötigen eine eindeutige, unveränderliche ID aus maximal 40 Zeichen (A–Z, Ziffern, Bindestrich, Unterstrich, Beginn mit Buchstabe oder Ziffer). Optional eine öffentliche HTTPS-Bildadresse aus einer vertrauenswürdigen Quelle eintragen. Ohne Bild verwendet die App die passende lokale Illustration. Inaktive Geräte bleiben für bereits laufende Rückgaben erreichbar.
+
+**Fehlerhafte Einladung korrigieren** – Unter «Admin → Konten» beim betroffenen Konto «Löschen» wählen, Name und E-Mail prüfen und mit «Endgültig löschen» bestätigen. Danach die Person mit den richtigen Angaben neu einladen. Das Löschen entfernt den Auth-Zugang samt Profil und macht offene Einladungslinks ungültig. Das eigene Konto ist geschützt. Konten mit Ausleihen, Reservationen oder Rückgabekontrollen bleiben auch nach Abschluss der Buchung erhalten. Bei Bedarf «Sperren» verwenden.
+
+Die Funktion benötigt die Migration `delete_unused_accounts` und eine aktuelle Version von `admin`. Der Fremdschlüssel von `profiles.id` zu `auth.users.id` löscht das Profil beim Löschen des Auth-Kontos mit. Die Fremdschlüssel von Ausleihen und Reservationen verhindern bei vorhandener Historie die gesamte Löschung.
 
 ### 5. Railway und Installation
 

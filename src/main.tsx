@@ -4,7 +4,7 @@ import '@fontsource/inter/latin-400.css'
 import '@fontsource/inter/latin-700.css'
 import './style.css'
 import { demo, load, setPassword, signIn, signOut, write } from './api'
-import { accounts, demoPassword } from './demo'
+import { demoAccounts, demoPassword } from './demo'
 import { availability, kinds, roles, type Action, type Device, type Snapshot } from './model'
 import { Brand, date, Deadline, Icon, Modal, Picture, Scanner, Status, type SymbolName } from './ui'
 import { AdminSheet, Dashboard, Reservations, type Sheet } from './manage'
@@ -26,7 +26,7 @@ function Login({submit,busy,invited}:{submit:(email:string,password:string)=>voi
     {invited&&<small>Mindestens 12 Zeichen mit Gross- und Kleinbuchstaben und einer Zahl.</small>}
     <button disabled={busy} className="primary">{invited?'Passwort speichern':'Anmelden'}</button>
     {demo&&<><h3>Demokonten</h3><small>Passwort für alle Rollen · {demoPassword}</small>
-      {accounts.map(p=><button key={p.id} type="button" className="outline" disabled={busy} onClick={()=>submit(p.email,demoPassword)}>{roles[p.role]} · {p.email}</button>)}</>}
+      {demoAccounts().map(p=><button key={p.id} type="button" className="outline" disabled={busy} onClick={()=>submit(p.email,demoPassword)}>{roles[p.role]} · {p.email}</button>)}</>}
   </form>
 }
 
@@ -200,7 +200,7 @@ function App(){
       {page==='admin'&&admin&&<Dashboard {...controls} show={setSheet}/>}
     </main>
     {account&&<Modal title={me.name} close={close}><p>{me.email} · {roles[me.role]}</p>
-      {demo&&<><h3>Demokonto wechseln</h3>{accounts.map(p=><button key={p.id} disabled={busy||p.id===me.id} className="outline" onClick={()=>authenticate(p.email,demoPassword)}>{p.name} · {roles[p.role]}</button>)}</>}
+      {demo&&<><h3>Demokonto wechseln</h3>{demoAccounts().map(p=><button key={p.id} disabled={busy||p.id===me.id} className="outline" onClick={()=>authenticate(p.email,demoPassword)}>{p.name} · {roles[p.role]}</button>)}</>}
       <button className="link" onClick={()=>authenticate()}><Icon name="logout"/>Abmelden</button></Modal>}
     {sheet&&admin&&<Modal close={close} title={sheet.kind==='invite'?'Konto einladen':sheet.kind==='label'?'QR-Etikett':sheet.item.id?'Gerät bearbeiten':'Gerät erfassen'}><AdminSheet {...controls} sheet={sheet}/></Modal>}
     {returning&&<Modal close={close} title="Rückgabe bestätigen"><p>Hast du {returning.name} ({returning.id}) mit Zubehör zurückgestellt?</p>

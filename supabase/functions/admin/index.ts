@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { appOrigin } from './origins.ts'
+import { appOrigin, invitationRedirect } from './origins.ts'
 
 const url = Deno.env.get('SUPABASE_URL')!
 const key = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default
@@ -35,9 +35,9 @@ Deno.serve(async req => {
       if (typeof a.name!=='string' || !a.name.trim() || a.name.length>90 ||
         typeof a.email!=='string' || !['student','office','admin'].includes(a.role))
         return reply(400,'Ungültige Einladung.')
-      const invited = await db.auth.admin.inviteUserByEmail(a.email.trim().toLowerCase(),{
-        redirectTo:origin+'/?einladung=1'
-      })
+      const redirectTo = invitationRedirect(url,configuredOrigins)
+      if (!redirectTo) return reply(500,'Keine öffentliche App-Adresse für Einladungen konfiguriert.')
+      const invited = await db.auth.admin.inviteUserByEmail(a.email.trim().toLowerCase(),{redirectTo})
       if (invited.error || !invited.data.user) return reply(400,'Einladung fehlgeschlagen. E-Mail und Versandlimit prüfen.')
       const changed = await db.from('profiles').update({role:a.role,name:a.name.trim()})
         .eq('id',invited.data.user.id).select('id').single()
@@ -47,6 +47,14 @@ Deno.serve(async req => {
       const changed = await db.from('profiles').update({blocked:a.blocked}).eq('id',a.id)
         .neq('id',user.id).select('id').single()
       if (changed.error) return reply(400,'Konto kann nicht geändert werden.')
+    } else if (a.type === 'deleteAccount') {
+      if (typeof a.id!=='string') return reply(400,'Ungültige Kontodaten.')
+      const {data:target,error:lookup} = await db.from('profiles').select('id').eq('id',a.id).single()
+      if (lookup || !target) return reply(404,'Konto nicht gefunden.')
+      if (target.id===user.id) return reply(403,'Du kannst dein eigenes Konto nicht löschen.')
+      // The profile cascades in the same transaction. Booking history prevents both deletions.
+      const removed = await db.auth.admin.deleteUser(target.id)
+      if (removed.error) return reply(409,'Konto konnte nicht gelöscht werden. Bei Ausleihen, Reservationen oder Kontrollen kannst du es nur sperren.')
     } else if (a.type === 'check') {
       const checked = await db.from('loans').update({checked:new Date().toISOString(),checked_by:user.id})
         .eq('id',a.id).not('returned','is',null).is('checked',null).select('id').single()

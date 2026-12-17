@@ -25,7 +25,9 @@ create function auth.uid() returns uuid language sql stable as $$
 $$;
 grant usage on schema auth to authenticated;
 SQL
-  psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/migrations/20261217000100_material.sql
+  for migration in supabase/migrations/*.sql; do
+    psql -X -v ON_ERROR_STOP=1 -d "$db" -f "$migration"
+  done
 done
 psql -X -v ON_ERROR_STOP=1 -f supabase/tests/access.sql
 psql -X -v ON_ERROR_STOP=1 <<'SQL'

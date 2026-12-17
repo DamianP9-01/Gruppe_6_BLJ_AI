@@ -85,6 +85,38 @@ test('Invitations and block status are admin-only and blocked accounts cannot ac
   apply(db,'anika',{...block,blocked:false},time)
   apply(db,'max',borrow,time)
 })
+test('Only active admins can delete another account and invite the same address again',()=>{
+  const db=sample()
+  const invite={type:'invite',name:'Tippfehler',role:'student',email:'neu@demo.test'}
+  apply(db,'anika',invite)
+  const id=db.profiles.at(-1).id
+  const remove={type:'deleteAccount',id}
+  for(const actor of ['max','lea']) assert.throws(()=>apply(db,actor,remove),/Admin/)
+  assert.throws(()=>apply(db,'anika',{...remove,id:'anika'}))
+  member(db,'anika').blocked=true
+  assert.throws(()=>apply(db,'anika',remove),/gesperrt/)
+  db.profiles.find(p=>p.id==='anika').blocked=false
+  apply(db,'anika',{type:'block',id,blocked:true})
+  apply(db,'anika',remove)
+  assert.throws(()=>apply(db,'anika',remove))
+  apply(db,'anika',invite)
+  assert.notEqual(db.profiles.at(-1).id,id)
+  assert.throws(()=>member(db,id))
+})
+test('Loans, inspections and past reservations prevent account deletion',()=>{
+  const db=sample()
+  const remove=id=>apply(db,'anika',{type:'deleteAccount',id})
+  assert.throws(()=>remove('max'),/sperren/)
+  apply(db,'lea',slot(1,2),time)
+  assert.throws(()=>remove('lea'),/sperren/)
+  apply(db,'max',{type:'return',device:'LAP-002'},time)
+  apply(db,'anika',{type:'invite',name:'Test',email:'test@demo.test',role:'admin'})
+  const inspector=db.profiles.at(-1).id
+  apply(db,inspector,{type:'check',id:'initial'},time)
+  assert.throws(()=>remove('max'),/sperren/)
+  assert.throws(()=>remove(inspector),/sperren/)
+  assert.equal(db.profiles.length,4)
+})
 test('Scanner accepts inventory numbers and first-party device links',()=>{
   const origin='https://material.example'
   for(const value of [' cam-001 ',origin+'/?geraet=CAM-001']) assert.equal(scanId(value,origin),device)

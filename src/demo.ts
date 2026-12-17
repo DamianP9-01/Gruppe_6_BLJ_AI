@@ -67,12 +67,22 @@ export function apply(db: Inventory, id: string, a: Action, time = Date.now()) {
       const loan = db.loans.find(l => l.id === a.id && l.returned && !l.checked)
       if (!loan) throw Error('Keine offene Kontrolle.')
       loan.checked = now
+      loan.checked_by = id
       break
     }
     case 'block': {
       const target = db.profiles.find(p => p.id === a.id)
       if (!target || id === a.id) throw Error('Konto kann nicht geändert werden.')
       target.blocked = a.blocked
+      break
+    }
+    case 'deleteAccount': {
+      const index = db.profiles.findIndex(p => p.id === a.id)
+      if (index === -1 || id === a.id) throw Error('Konto kann nicht gelöscht werden.')
+      if (db.loans.some(l => l.user_id === a.id || l.checked_by === a.id) ||
+          db.reservations.some(r => r.user_id === a.id))
+        throw Error('Dieses Konto hat Ausleihen, Reservationen oder Kontrollen. Du kannst es sperren.')
+      db.profiles.splice(index,1)
       break
     }
     case 'invite':
@@ -92,6 +102,7 @@ function read(): Inventory {
   return data
 }
 export function who() { return localStorage.getItem(loginKey) ?? 'max' }
+export function demoAccounts() { return read().profiles.filter(p => !p.blocked) }
 export function demoLoad() {
   const data = read()
   return { ...data, me: member(data,who()) }

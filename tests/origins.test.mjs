@@ -1,18 +1,34 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { appOrigin } from '../supabase/functions/admin/origins.ts'
+import { appOrigin, invitationRedirect } from '../supabase/functions/admin/origins.ts'
 
 const project = 'https://stjuchszfovtijydqmqk.supabase.co'
 const railway = 'https://gruppe6bljai-production.up.railway.app'
 const local = 'http://localhost:5173'
 
-test('Admin requests and invitation redirects use the matching app origin', () => {
+test('Admin requests keep the matching app origin for CORS', () => {
   for (const origin of [railway,local]) {
     assert.equal(appOrigin(project,undefined,origin),origin)
   }
   assert.equal(appOrigin(project,undefined,null),railway)
   assert.equal(appOrigin(project,undefined,railway+'.example.org'),null)
   assert.equal(appOrigin('https://other.supabase.co',undefined,railway),null)
+})
+
+test('Group invitations always use Railway even for a local admin', () => {
+  assert.equal(appOrigin(project,undefined,local),local)
+  assert.equal(invitationRedirect(project,undefined),railway+'/?einladung=1')
+  assert.equal(invitationRedirect(project,local),null)
+  assert.equal(invitationRedirect(project,'https://localhost:5173'),null)
+  assert.equal(invitationRedirect(project,'https://'),null)
+  assert.equal(invitationRedirect(project,''),null)
+})
+
+test('Invitations use the first configured HTTPS origin and keep local projects separate', () => {
+  const configured = local+', https://app.example.org/, https://test.example.org'
+  assert.equal(invitationRedirect(project,configured),'https://app.example.org/?einladung=1')
+  assert.equal(invitationRedirect(project,'https://example.org/unexpected'),null)
+  assert.equal(invitationRedirect('http://127.0.0.1:54321',undefined),local+'/?einladung=1')
 })
 
 test('Explicit APP_ORIGIN replaces the project defaults', () => {

@@ -3,7 +3,7 @@ export const kinds = { camera: 'Kamera', laptop: 'Laptop', mic: 'Mikrofon', trip
 export type Role = keyof typeof roles
 export type Profile = { id: string; name: string; email: string; role: Role; blocked: boolean }
 export type Device = { id: string; name: string; kind: keyof typeof kinds; description: string; image: string; active: boolean }
-export type Loan = { id: string; device_id: string; user_id: string; started: string; due: string | null; returned: string | null; checked: string | null }
+export type Loan = { id: string; device_id: string; user_id: string; started: string; due: string | null; returned: string | null; checked: string | null; checked_by?: string | null }
 export type Reservation = { id: string; device_id: string; user_id: string; starts: string; ends: string }
 export type Inventory = { profiles: Profile[]; devices: Device[]; loans: Loan[]; reservations: Reservation[] }
 export type Snapshot = Inventory & { me: Profile }
@@ -13,6 +13,7 @@ export type Action =
   | { type: 'save'; item: Device; create: boolean }
   | { type: 'check'; id: string }
   | { type: 'block'; id: string; blocked: boolean }
+  | { type: 'deleteAccount'; id: string }
   | { type: 'invite'; name: string; email: string; role: Role }
 
 export const validId = /^[A-Z0-9][A-Z0-9_-]{0,39}$/
