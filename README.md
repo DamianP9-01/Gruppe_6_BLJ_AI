@@ -1,4 +1,4 @@
-# Materialausleihe
+# Gruppe_6_BLJ_AI_Projekt – Materialausleihe
 
 Die App verwaltet Geräte im Basislehrjahr Mediamatik. Alle Befehle in dieser Anleitung laufen im Stammverzeichnis des Git-Repositories, in dem `package.json` liegt. Die Web-App erwartet die Domainwurzel `/` und eine feste HTTPS-Adresse für die Geräteetiketten.
 
