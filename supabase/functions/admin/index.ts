@@ -3,7 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 const url = Deno.env.get('SUPABASE_URL')!
 const key = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default
   ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-const origin = Deno.env.get('APP_ORIGIN')?.replace(/\/$/, '')
+const origin = (Deno.env.get('APP_ORIGIN') ?? 'http://localhost:5173').replace(/\/$/, '')
 const headers = {
   'Access-Control-Allow-Origin': origin ?? '',
   'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',

@@ -27,9 +27,12 @@ try {
   const label = page.locator('.label img')
   await label.waitFor()
   assert.equal(await page.locator('dialog a').getAttribute('href'),origin+'/?geraet=CAM-001')
-  // Pass the actual printable QR image to ZXing as a local video track.
-  await page.evaluate(async()=>{
-    const img = document.querySelector('.label img')
+  // A full navigation replaces the document and its simulated camera.
+  const qr = await label.getAttribute('src')
+  assert.ok(qr?.startsWith('data:image/'))
+  const installCamera = () => page.evaluate(async src=>{
+    const img = new Image()
+    img.src=src
     await img.decode()
     const canvas = document.createElement('canvas')
     canvas.width=canvas.height=640
@@ -42,7 +45,8 @@ try {
       },90)
       return stream
     }
-  })
+  },qr)
+  await installCamera()
   await page.locator('dialog .icon').click()
   await switchTo('Max Keller · Lernende')
   await click('Scannen')
@@ -53,6 +57,7 @@ try {
   await click('Ja, zurückgeben')
   await click('OK')
   await page.goto(origin+'/?geraet=CAM-001')
+  await installCamera()
   await click('Jetzt ausleihen')
   await page.locator('dialog .icon').click()
   await click('Scannen')
