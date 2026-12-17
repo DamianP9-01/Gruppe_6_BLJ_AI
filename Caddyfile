@@ -1,0 +1,20 @@
+:{$PORT:3000} {
+    root * /srv
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        Permissions-Policy "camera=(self), microphone=()"
+        Cache-Control "no-cache"
+    }
+    handle /health {
+        respond "ok" 200
+    }
+    handle /assets/* {
+        file_server
+    }
+    handle {
+        try_files {path} /index.html
+        file_server
+    }
+}
