@@ -1,0 +1,27 @@
+name: App und Betrieb
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Abhängigkeiten
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_DEMO: 'true'
+      - name: Container und HTTP prüfen
+        run: |
+          docker build --build-arg VITE_SUPABASE_URL=https://example.supabase.co --build-arg VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test_only -t material-ci .
+          docker run -d --name web -e PORT=4321 -p 127.0.0.1:4321:4321 material-ci
+          trap 'docker logs web; docker rm -f web' EXIT
+          curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:4321/health | grep -qx ok
+          curl -fsS http://127.0.0.1:4321/ | grep -qi '<html'
