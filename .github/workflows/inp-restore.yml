@@ -1,0 +1,28 @@
+name: INP Restore
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Monitoring und Backup prüfen
+        run: python3 inp_test.py
+      - name: PostgreSQL auf dem Runner vorbereiten
+        run: |
+          if [ ! -x /usr/lib/postgresql/16/bin/initdb ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y postgresql-16 postgresql-contrib
+          fi
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+      - name: Export und Wiederherstellung mit Testdaten
+        run: bash inp_restore_test.sh
+      - name: PowerShell-Syntax prüfen
+        shell: pwsh
+        run: |
+          $null = [scriptblock]::Create((Get-Content -Raw inp_zeitplan.ps1))
+          Write-Output 'PowerShell syntax OK'
