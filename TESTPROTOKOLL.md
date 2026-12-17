@@ -15,8 +15,14 @@
 | Temporäre Wiederherstellung | Original und Kopie der Geräte sind gleich | 5 von 5 Zeilen identisch, SQL-Transaktion zurückgerollt |
 | Überwachung | Ausfall und langsame Antwort lösen Alarm aus, nächste gute Antwort hebt ihn auf | Lokaler Simulationstest bestanden |
 | Backup-Schutz | Fehlende Konfiguration und falsche Prüfsumme stoppen den Vorgang | Lokaler Test bestanden |
-| Externe Wiederherstellung | Alle vier Tabellen nach Export in zweiter Datenbank identisch | Ergebnis im Actions-Lauf „INP Restore“ dieses Branches kontrollieren. Nur Testdaten |
+| Isolierte Wiederherstellung | Alle vier Tabellen nach Export in zweiter Datenbank identisch | [INP Restore](https://github.com/DamianP9-01/Gruppe_6_BLJ_AI/actions/runs/50048440277) bestanden, nur synthetische Daten |
 | Admin-Funktion | Aufruf durch Admin erfolgreich, durch student abgewiesen | Bereitstellung gesehen, End-to-End-Test offen |
+
+## Nachprüfung am 17. Dezember 2026
+
+Der [App- und Containerlauf](https://github.com/DamianP9-01/Gruppe_6_BLJ_AI/actions/runs/50048440144) und der [PostgreSQL-Test](https://github.com/DamianP9-01/Gruppe_6_BLJ_AI/actions/runs/50048440277) waren erfolgreich. Die PowerShell-Datei wurde auf Syntax geprüft. Eine geplante Windows-Aufgabe wurde dabei nicht installiert.
+
+In Supabase wurden zwei temporäre Profile für Lernende und Geschäftsstelle ohne E-Mail-Versand verwendet. Vor dem Rollback waren zwei Ausleihvorgänge mit einer Rückgabe und eine Reservation im Test vorhanden. Nach dem Rollback ergab die Abfrage wieder ein Admin-Konto, fünf Geräte, null Ausleihen und null Reservationen. Die Anmeldeseite wurde dabei nicht getestet.
 
 ## Testbetrieb ohne Hosting
 
