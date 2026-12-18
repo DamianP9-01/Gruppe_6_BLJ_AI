@@ -9,12 +9,16 @@ export const kindLabels = { ...kinds, other: 'Sonstiges' }
 export type Profile = Account & { id: string; name: string; email: string; blocked: boolean }
 export type Device = { id: string; name: string; kind: keyof typeof kindLabels; description: string; image: string; active: boolean }
 export type Loan = { id: string; device_id: string; user_id: string; started: string; due: string | null; returned: string | null; checked: string | null; checked_by?: string | null }
-export type Reservation = { id: string; device_id: string; user_id: string; starts: string; ends: string }
+export type Reservation = { id: string; device_id: string; user_id: string; starts: string; ends: string; cancelled_at?: string | null }
+export function canCancel(user: Profile, slot: Reservation) {
+  return user.role === 'admin' || (user.role === 'office' && slot.user_id === user.id)
+}
 export type Inventory = { profiles: Profile[]; devices: Device[]; loans: Loan[]; reservations: Reservation[] }
 export type Snapshot = Inventory & { me: Profile }
 export type Action =
   | { type: 'borrow' | 'return'; device: string }
   | { type: 'reserve'; device: string; starts: string; ends: string }
+  | { type: 'cancelReservation'; device: string; id: string }
   | { type: 'save'; item: Device; create: boolean }
   | { type: 'deleteDevice'; id: string; name: string }
   | { type: 'check'; id: string }
@@ -38,7 +42,7 @@ export function scanId(input: string, origin: string) {
 export function availability(data: Inventory, device: Device, user: string, now = Date.now()) {
   const loan = data.loans.find(l => l.device_id === device.id && !l.returned)
   const mine = loan?.user_id === user
-  const slots = data.reservations.filter(r => r.device_id === device.id && Date.parse(r.ends) > now)
+  const slots = data.reservations.filter(r => !r.cancelled_at && r.device_id === device.id && Date.parse(r.ends) > now)
     .sort((a,b) => Date.parse(a.starts) - Date.parse(b.starts))
   const current = slots.find(r => Date.parse(r.starts) <= now)
   const next = slots.find(r => Date.parse(r.starts) > now)

@@ -1,4 +1,4 @@
-import { availability, mayManage, roles, validId, type Action, type Inventory, type Profile } from './model.ts'
+import { availability, canCancel, mayManage, roles, validId, type Action, type Inventory, type Profile } from './model.ts'
 import { testDomain } from '../supabase/functions/admin/accounts.ts'
 
 export const accounts: Profile[] = [
@@ -47,6 +47,13 @@ export function apply(db: Inventory, id: string, a: Action, time = Date.now()) {
     if (a.type === 'return') {
       if (!mine || !loan) throw Error('Keine eigene Ausleihe gefunden.')
       loan.returned = now
+    } else if (a.type === 'cancelReservation') {
+      const slot = db.reservations.find(r => r.id === a.id && r.device_id === item.id)
+      if (!slot || slot.cancelled_at || Date.parse(slot.ends) <= time || !canCancel(user,slot))
+        throw Error('Diese Reservation kann nicht storniert werden.')
+      slot.cancelled_at = now
+      if (loan?.due === slot.starts)
+        loan.due = availability(db,item,id,time).next?.starts ?? null
     } else if (a.type === 'borrow') {
       if (!free) throw Error('Das Gerät ist inzwischen vergeben oder inaktiv.')
       db.loans.push({id:uid(), device_id:item.id, user_id:id, started:now, due:next?.starts ?? null, returned:null, checked:null})
@@ -54,7 +61,7 @@ export function apply(db: Inventory, id: string, a: Action, time = Date.now()) {
       if (user.role === 'student' || !item.active) throw Error('Reservation nicht erlaubt.')
       const start = Date.parse(a.starts), end = Date.parse(a.ends)
       if (!(start >= time && end > start)) throw Error('Wähle einen zukünftigen Zeitraum mit gültiger Endzeit.')
-      if (db.reservations.some(r => r.device_id === item.id && Date.parse(r.starts) < end && Date.parse(r.ends) > start))
+      if (db.reservations.some(r => !r.cancelled_at && r.device_id === item.id && Date.parse(r.starts) < end && Date.parse(r.ends) > start))
         throw Error('Dieser Zeitraum ist bereits reserviert.')
       db.reservations.push({id:uid(), device_id:item.id, user_id:id, starts:a.starts, ends:a.ends})
       if (loan && (!loan.due || Date.parse(loan.due) > start)) loan.due = a.starts

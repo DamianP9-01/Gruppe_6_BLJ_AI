@@ -76,6 +76,34 @@ begin
     raise exception 'Frist fehlt';
   end if;
 end $$;
+do $$
+declare
+  rid uuid;
+  cancel_request jsonb;
+begin
+  select (entry->>'id')::uuid into strict rid from jsonb_array_elements(public.inventory()->'reservations') entry
+    where entry->>'device_id'='TEST-CAM';
+  cancel_request:=jsonb_build_object('type','cancelReservation','device','TEST-CAM','id',rid);
+  begin
+    perform public.book(cancel_request);
+    raise exception 'Fremde Reservation storniert';
+  exception when raise_exception then
+    if sqlerrm<>'Diese Reservation kann nicht storniert werden.' then raise; end if;
+  end;
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-a000-000000000002',true);
+  perform public.book(cancel_request);
+  if not exists(select from public.reservations where id=rid and cancelled_at is not null)
+    or (public.inventory()->'reservations') @> jsonb_build_array(jsonb_build_object('id',rid))
+  then raise exception 'Stornierung fehlt in Historie oder Belegung'; end if;
+  perform public.book(jsonb_build_object('type','reserve','device','TEST-CAM',
+    'starts',now()+interval '1 day','ends',now()+interval '2 days'));
+  select id into strict rid from public.reservations where device_id='TEST-CAM' and cancelled_at is null;
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-a000-000000000005',true);
+  perform public.book(cancel_request || jsonb_build_object('id',rid));
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-a000-000000000001',true);
+  if not exists(select from public.loans where device_id='TEST-CAM' and returned is null and due is null)
+  then raise exception 'Frist nach Stornierung falsch'; end if;
+end $$;
 select public.book('{"type":"return","device":"TEST-CAM"}');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-a000-000000000002',true);
 select public.book('{"type":"borrow","device":"TEST-CAM"}');

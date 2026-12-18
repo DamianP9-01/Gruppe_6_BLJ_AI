@@ -59,6 +59,28 @@ test('A new earlier reservation shortens the deadline without auto-return',()=>{
   assert.equal(status(db,'max',6).free,false)
   assert.equal(status(db,'lea',6).free,true)
 })
+test('Cancellation releases the slot and restores the next deadline without losing history',()=>{
+  const db=sample()
+  apply(db,'max',borrow,time)
+  apply(db,'lea',slot(5,10),time)
+  apply(db,'anika',slot(20,30),time)
+  const cancel={type:'cancelReservation',device,id:db.reservations[0].id}
+  const later={...cancel,id:db.reservations[1].id}
+  assert.throws(()=>apply(db,'max',cancel,time))
+  assert.throws(()=>apply(db,'lea',later,time))
+  assert.throws(()=>apply(db,'lea',{...cancel,device:'LAP-002'},time))
+  assert.throws(()=>apply(db,'lea',cancel,time+600000))
+  apply(db,'lea',cancel,time)
+  assert.throws(()=>apply(db,'lea',cancel,time))
+  assert.equal(status(db).loan.due,at(20))
+  apply(db,'lea',slot(5,10),time)
+  apply(db,'anika',later,time)
+  assert.equal(status(db).loan.due,at(5))
+  apply(db,'anika',{...cancel,id:db.reservations[2].id},time+300000)
+  assert.equal(status(db,'max',5).loan.due,null)
+  assert.equal(status(db,'max',5).current,undefined)
+  assert.ok(db.reservations.every(r=>r.cancelled_at))
+})
 test('Admin can deactivate a loaned item, borrower can still return it',()=>{
   const db=sample()
   const change={type:'save',create:false,item:{...db.devices[0],active:false}}

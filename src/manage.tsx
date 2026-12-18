@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { kinds, kindLabels, roles, roleLabel, mayManage, type Device, type Role, type Action, type Snapshot } from './model'
+import { kinds, kindLabels, roles, roleLabel, mayManage, canCancel, type Device, type Role, type Action, type Snapshot } from './model'
 import { Icon, date, Deadline, defaultImage, Label, Modal, Picture, Status } from './ui'
 import { demo } from './api'
 
@@ -146,8 +146,12 @@ export function Reservations({data,run,disabled,initial}:Controls & {initial:str
   const items=data.devices.filter(d=>d.active)
   const [device,setDevice]=useState(initial||items[0]?.id||'')
   const [start]=useState(()=>Math.ceil((Date.now()+60000)/900000)*900000)
-  const list=data.reservations.filter(r=>Date.parse(r.ends)>Date.now() && (r.device_id===device||r.user_id===data.me.id))
+  const [cancelId,setCancelId]=useState<string|null>(null)
+  const list=data.reservations.filter(r=>!r.cancelled_at && Date.parse(r.ends)>Date.now() &&
+    (r.device_id===device||r.user_id===data.me.id||(data.me.role==='admin'&&!items.some(d=>d.id===r.device_id))))
     .sort((a,b)=>Date.parse(a.starts)-Date.parse(b.starts))
+  const target=list.find(r=>r.id===cancelId && canCancel(data.me,r))
+  const close=()=>setCancelId(null)
   return <section className="narrow stack"><h1>Reservationen</h1>
     <form className="stack panel" onSubmit={e=>{
       const v=field(e)
@@ -162,6 +166,19 @@ export function Reservations({data,run,disabled,initial}:Controls & {initial:str
     <h2>Belegung und eigene Reservationen</h2>
     {!list.length&&<p>Keine anstehenden Reservationen.</p>}
     {list.map(r=><div key={r.id} className="panel"><h3>{r.device_id} · {r.user_id===data.me.id?'Für dich reserviert':'Belegt'}</h3>
-      <p>{date(r.starts)} – {date(r.ends)}</p></div>)}
+      <p>{date(r.starts)} – {date(r.ends)}</p>
+      {canCancel(data.me,r)&&<button className="outline danger" disabled={disabled} onClick={()=>setCancelId(r.id)}>Stornieren</button>}
+    </div>)}
+    {target&&<Modal title="Reservation stornieren?" close={close}>
+      <strong>{target.device_id} · {data.devices.find(d=>d.id===target.device_id)?.name}</strong>
+      <p>{date(target.starts)} – {date(target.ends)}</p>
+      {target.user_id!==data.me.id&&<p>Reserviert von {data.profiles.find(p=>p.id===target.user_id)?.name??'einer anderen Person'}</p>}
+      <p>Der Zeitraum wird wieder frei. Eine laufende Ausleihe bleibt bestehen.</p>
+      <button className="outline" onClick={close}>Abbrechen</button>
+      <button className="primary danger" disabled={disabled} onClick={()=>{
+        close()
+        run({type:'cancelReservation',device:target.device_id,id:target.id},'Reservation storniert')
+      }}>Jetzt stornieren</button>
+    </Modal>}
   </section>
 }
