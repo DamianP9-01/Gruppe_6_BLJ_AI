@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:demo": "node scripts/presentation.mjs demo",
+    "build:landing": "tsc -p landing && node scripts/presentation.mjs landing",
+    "dev:landing": "vite landing --port 5174",
+    "preview:demo": "vite preview --outDir .cache/material-demo/site --port 4174 --strictPort",
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/service-worker.mjs",
     "preview": "vite preview",

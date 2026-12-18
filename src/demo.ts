@@ -122,6 +122,10 @@ export function apply(db: Inventory, id: string, a: Action, time = Date.now()) {
 
 const key = 'material-demo-v1'
 const loginKey = key + '-login'
+export function restartDemo() {
+  localStorage.setItem(key, JSON.stringify(sample()))
+  localStorage.setItem(loginKey, 'max')
+}
 function read(): Inventory {
   const raw = localStorage.getItem(key)
   if (raw) {

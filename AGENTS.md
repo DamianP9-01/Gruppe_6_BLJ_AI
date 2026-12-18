@@ -14,6 +14,8 @@ Stand 18.12.2026 – Supabase ist verbunden. Alle Migrationen bis einschliesslic
 
 ## Lokal starten
 
+Die [Präsentation](README.md#präsentation) läuft getrennt auf den Railway-Services `material-landing` und `material-demo`. Nur die jeweiligen statischen Builds manuell hochladen. Medien und Links in `landing/content.ts` pflegen. Der Einstieg `/?praesentation=1` setzt nur im Demomodus die lokalen Beispieldaten zurück.
+
 - Node.js 22.18+ (empfohlen 24 LTS), `npm ci`, dann `npm run dev`. In PowerShell funktioniert auch `npm.cmd`.
 - **Demo:** Nur bei fehlender `.env.local` die `.env.example` kopieren. Mit `VITE_DEMO=true` Gerät `CAM-001` testen und über den Avatar die Rolle wechseln. Alle Tabs desselben Ursprungs teilen den Demostand. `Demo.html` ist eine separate Momentaufnahme.
 - **Echte Daten:** Bestehende `.env.local` erhalten. Auf neuen Rechnern [README Schritt 4](README.md#4-frontend-verbinden) befolgen. `VITE_DEMO=false`, `VITE_SUPABASE_URL` und `VITE_SUPABASE_PUBLISHABLE_KEY` setzen. Vite neu starten. Projekt-ID vor Schreibzugriffen prüfen (`stjuchszfovtijydqmqk`).
