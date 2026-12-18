@@ -94,7 +94,7 @@ export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>v
     </div>
     {tab===0&&data.devices.map(item=><div className="row" key={item.id}><Picture item={item}/>
       <div className="grow"><h3>{item.name}</h3><small>{item.id}</small></div><Status item={item} data={data}/>
-      <div className="flex flex-wrap gap-2">
+      <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
         <button className="outline" onClick={()=>show({kind:'edit',item})}><Icon name="edit"/>Bearbeiten</button>
         <button className="outline" onClick={()=>show({kind:'label',item})}><Icon name="scan"/>QR-Code</button>
         <button className="outline danger" disabled={disabled} onClick={()=>setDeviceToDelete(item)}>Löschen</button>
@@ -122,7 +122,7 @@ export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>v
       </div>)}
     </>}
     {tab===3&&data.profiles.map(p=><div className="row" key={p.id}><div className="grow"><h3>{p.name}</h3><p>{p.email}</p></div><span>{roleLabel(p)}{p.blocked?' · Gesperrt':''}</span>
-      {data.me.id!==p.id&&mayManage(data.me,p)&&<div className="flex gap-2">
+      {data.me.id!==p.id&&mayManage(data.me,p)&&<div className="ms-auto flex gap-2">
         <button className="outline" disabled={disabled} onClick={()=>run({type:'block',id:p.id,blocked:!p.blocked},p.blocked?'Konto entsperrt':'Konto gesperrt')}>{p.blocked?'Entsperren':'Sperren'}</button>
         <button className="outline danger" disabled={disabled} onClick={()=>setDeleteId(p.id)}>Löschen</button>
       </div>}</div>)}

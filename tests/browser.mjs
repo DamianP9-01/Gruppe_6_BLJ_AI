@@ -29,6 +29,21 @@ try {
   await page.evaluate(async()=>{await navigator.serviceWorker.ready})
   await switchTo('Anika Frei · Admin')
   await click('Admin')
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [1280, 390, 360]) {
+    await page.setViewportSize({ width, height: 844 })
+    const rows = await page.locator('.row').evaluateAll(elements => elements.map(row =>
+      Array.from(row.querySelectorAll('button'), button => button.getBoundingClientRect().toJSON())
+    ))
+    assert.ok(rows.length > 1)
+    for (const [edit, qr, remove] of rows) {
+      assert.equal(remove.right, rows[0][2].right)
+      assert.ok(qr.left - edit.right >= 8 && remove.left - qr.right >= 8)
+      assert.equal(edit.top + edit.height / 2, remove.top + remove.height / 2)
+      assert.equal(qr.top + qr.height / 2, remove.top + remove.height / 2)
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
   await click('Gerät erfassen')
   const category = page.getByLabel('Kategorie')
   const categories = {camera:'Kamera',lens:'Objektiv',drone:'Drohne',laptop:'Laptop',mic:'Mikrofon',headphones:'Kopfhörer',tripod:'Stativ'}
