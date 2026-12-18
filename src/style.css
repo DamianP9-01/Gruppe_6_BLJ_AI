@@ -113,6 +113,7 @@ dialog::backdrop {background:#030d19bd;backdrop-filter:blur(5px)}
 .label {text-align:center;background:white;color:black;padding:15px;border-radius:10px}
 .label img {width:225px;max-width:100%;margin:auto}
 .offline {text-align:center;padding:10px;background:var(--amber);color:var(--bg);font-weight:700}
+.test-banner {text-align:center;padding:10px;background:var(--bluewash);color:var(--accent);font-weight:700;font-size:14px}
 @media(hover:hover) {
   .card:hover {border-color:var(--accent)}
   .card:hover img {transform:scale(1.045)}

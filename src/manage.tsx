@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { kinds, roles, type Device, type Role, type Action, type Snapshot } from './model'
+import { kinds, roles, roleLabel, mayManage, type Device, type Role, type Action, type Snapshot } from './model'
 import { Icon, date, Deadline, Label, Modal, Picture, Status } from './ui'
 import { demo } from './api'
 
@@ -33,26 +33,38 @@ function Editor({item,run,disabled}:Controls & {item:Device}){
     <button disabled={disabled} className="primary">Speichern</button>
   </form>
 }
-export type Sheet = {kind:'edit'|'label';item:Device}|{kind:'invite'}
+export type Sheet = {kind:'edit'|'label';item:Device}|{kind:'invite'}|{kind:'test'}
 export function AdminSheet({sheet,...props}:Controls & {sheet:Sheet}){
   if(sheet.kind==='edit') return <Editor {...props} item={sheet.item}/>
   if(sheet.kind==='label') return <Label item={sheet.item}/>
+  const me=props.data.me
+  if(sheet.kind==='test') return me.is_developer ? <form className="stack" onSubmit={e=>{
+    const v=field(e)
+    props.run({type:'createTest',role:v('role') as Role},'Testkonto erstellt')
+  }}>
+    <p>Du erhältst eine Anmeldeadresse und ein Passwort. Das Konto ist sofort aktiv und braucht keine E-Mail-Bestätigung.</p>
+    <label>Testrolle<select name="role">{Object.entries(roles).map(([k,v])=><option key={k} value={k}>Test-{v}</option>)}</select></label>
+    <small>Alle Testrollen teilen sich die Beispieldaten in diesem Browser. Das echte Inventar bleibt unverändert.</small>
+    <button disabled={props.disabled} className="primary">Testkonto erstellen</button>
+  </form> : null
+  const simulated=demo || me.is_test
   return <form className="stack" onSubmit={e=>{
     const v=field(e)
-    props.run({type:'invite',email:v('email').toLowerCase(),role:v('role') as Role,name:v('name')},
-      demo?'Demokonto angelegt. Es wurde keine E-Mail versendet.':'Einladung verschickt')
+    props.run({type:'invite',email:v('email').toLowerCase(),role:v('role') as Role|'developer',name:v('name')},
+      simulated?'Demokonto angelegt. Es wurde keine E-Mail versendet.':'Einladung verschickt')
   }}>
     <label>Vor- und Nachname<input name="name" required maxLength={90}/></label>
     <label>E-Mail<input name="email" type="email" required/></label>
-    <label>Rolle<select name="role">{Object.entries(roles).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-    <button disabled={props.disabled} className="primary">{demo?'Demokonto anlegen':'Einladung senden'}</button>
+    <label>Rolle<select name="role">{Object.entries(roles).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+      {me.is_developer&&<option value="developer">Developer</option>}</select></label>
+    <button disabled={props.disabled} className="primary">{simulated?'Demokonto anlegen':'Einladung senden'}</button>
   </form>
 }
 
 export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>void}){
   const [tab,setTab]=useState(0)
   const [deleteId,setDeleteId]=useState<string|null>(null)
-  const target=data.profiles.find(p=>p.id===deleteId && p.id!==data.me.id)
+  const target=data.profiles.find(p=>p.id===deleteId && p.id!==data.me.id && mayManage(data.me,p))
   const cancelDelete=()=>setDeleteId(null)
   const active=data.loans.filter(l=>!l.returned)
   const pending=data.loans.filter(l=>l.returned&&!l.checked)
@@ -60,9 +72,12 @@ export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>v
   return <section className="stack">
     <h1>Admin-Dashboard</h1>
     <div className="tabs">{tabs.map((t,i)=><button key={t} className={i===tab?'selected':''} onClick={()=>setTab(i)}>{t} <b>{[data.devices,active,pending,data.profiles][i].length}</b></button>)}</div>
-    <div className="line"><h2>{['Geräte','Laufende Ausleihen','Offene Rückgabekontrollen','Benutzerkonten'][tab]}</h2>
+    <div className="line flex-wrap"><h2>{['Geräte','Laufende Ausleihen','Offene Rückgabekontrollen','Benutzerkonten'][tab]}</h2>
       {tab===0&&<button className="primary" onClick={()=>show({kind:'edit',item:empty})}><Icon name="plus"/>Gerät erfassen</button>}
-      {tab===3&&<button className="primary" onClick={()=>show({kind:'invite'})}><Icon name="plus"/>Einladen</button>}
+      {tab===3&&<div className="flex flex-wrap gap-2">
+        {data.me.is_developer&&<button className="outline" onClick={()=>show({kind:'test'})}><Icon name="plus"/>Testkonto</button>}
+        <button className="primary" onClick={()=>show({kind:'invite'})}><Icon name="plus"/>Einladen</button>
+      </div>}
     </div>
     {tab===0&&data.devices.map(item=><div className="row" key={item.id}><Picture item={item}/>
       <div className="grow"><h3>{item.name}</h3><small>{item.id}</small></div><Status item={item} data={data}/>
@@ -77,14 +92,14 @@ export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>v
         {tab===1?<Deadline due={l.due}/>:<button disabled={disabled} className="primary" onClick={()=>run({type:'check',id:l.id},'Rückgabe kontrolliert')}><Icon name="check"/>Kontrolle bestätigen</button>}
       </div>)}
     </>}
-    {tab===3&&data.profiles.map(p=><div className="row" key={p.id}><div className="grow"><h3>{p.name}</h3><p>{p.email}</p></div><span>{roles[p.role]}{p.blocked?' · Gesperrt':''}</span>
-      {data.me.id!==p.id&&<div className="flex gap-2">
+    {tab===3&&data.profiles.map(p=><div className="row" key={p.id}><div className="grow"><h3>{p.name}</h3><p>{p.email}</p></div><span>{roleLabel(p)}{p.blocked?' · Gesperrt':''}</span>
+      {data.me.id!==p.id&&mayManage(data.me,p)&&<div className="flex gap-2">
         <button className="outline" disabled={disabled} onClick={()=>run({type:'block',id:p.id,blocked:!p.blocked},p.blocked?'Konto entsperrt':'Konto gesperrt')}>{p.blocked?'Entsperren':'Sperren'}</button>
         <button className="outline danger" disabled={disabled} onClick={()=>setDeleteId(p.id)}>Löschen</button>
       </div>}</div>)}
     {target&&<Modal title="Konto löschen?" close={cancelDelete}>
-      <div><h3>{target.name}</h3><p>{target.email} · {roles[target.role]}</p></div>
-      <p>Das Konto wird endgültig gelöscht. Der Einladungslink wird ungültig. Danach kannst du die Person erneut einladen.</p>
+      <div><h3>{target.name}</h3><p>{target.email} · {roleLabel(target)}</p></div>
+      <p>{target.is_test?'Das Testkonto wird endgültig gelöscht. Die Anmeldung ist danach nicht mehr möglich.':'Das Konto wird endgültig gelöscht. Der Einladungslink wird ungültig. Danach kannst du die Person erneut einladen.'}</p>
       <p>Konten mit Ausleihen, Reservationen oder Rückgabekontrollen kannst du nur sperren.</p>
       <button className="outline" onClick={cancelDelete}>Abbrechen</button>
       <button className="primary danger" disabled={disabled} onClick={()=>{

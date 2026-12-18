@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { appOrigin, invitationRedirect } from './origins.ts'
+import { mayManage, roles, testAccount, testDomain } from './accounts.ts'
 
 const url = Deno.env.get('SUPABASE_URL')!
 const key = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default
@@ -27,31 +28,48 @@ Deno.serve(async req => {
   try {
     const {data:{user},error} = await db.auth.getUser(token)
     if (error || !user) return reply(401,'Sitzung abgelaufen.')
-    const {data:actor} = await db.from('profiles').select('role,blocked').eq('id',user.id).single()
-    if (!actor || actor.blocked || actor.role !== 'admin') return reply(403,'Admin-Rechte erforderlich.')
+    const {data:actor} = await db.from('profiles').select('role,blocked,is_developer,is_test').eq('id',user.id).single()
+    if (!actor || actor.blocked || actor.is_test || actor.role !== 'admin') return reply(403,'Admin-Rechte erforderlich.')
 
     const a = await req.json()
-    if (a.type === 'invite') {
+    if (a.type === 'createTest') {
+      if (!actor.is_developer) return reply(403,'Nur Developer dürfen Testkonten erstellen.')
+      if (typeof a.role !== 'string' || !Object.hasOwn(roles,a.role)) return reply(400,'Ungültige Testrolle.')
+      const {email,name,role} = testAccount(a.role)
+      const password = 'Aa1!' + crypto.randomUUID().replaceAll('-','').slice(0,24)
+      const created = await db.auth.admin.createUser({email,password,email_confirm:true})
+      if (created.error || !created.data.user) return reply(400,'Testkonto konnte nicht erstellt werden.')
+      const id = created.data.user.id
+      const changed = await db.from('profiles').update({name,role}).eq('id',id).eq('is_test',true).select('id').single()
+      if (changed.error) {
+        const removed = await db.auth.admin.deleteUser(id)
+        return reply(500,removed.error?'Unvollständiges Testkonto in Supabase prüfen.':'Testprofil konnte nicht erstellt werden.')
+      }
+      return Response.json({email,password},{headers})
+    } else if (a.type === 'invite') {
+      const developer = a.role === 'developer'
+      if (developer && !actor.is_developer) return reply(403,'Nur Developer dürfen weitere Developer einladen.')
       if (typeof a.name!=='string' || !a.name.trim() || a.name.length>90 ||
-        typeof a.email!=='string' || !['student','office','admin'].includes(a.role))
+        typeof a.email!=='string' || a.email.trim().toLowerCase().endsWith(testDomain) ||
+        typeof a.role!=='string' || (!developer && !Object.hasOwn(roles,a.role)))
         return reply(400,'Ungültige Einladung.')
       const redirectTo = invitationRedirect(url,configuredOrigins)
       if (!redirectTo) return reply(500,'Keine öffentliche App-Adresse für Einladungen konfiguriert.')
       const invited = await db.auth.admin.inviteUserByEmail(a.email.trim().toLowerCase(),{redirectTo})
       if (invited.error || !invited.data.user) return reply(400,'Einladung fehlgeschlagen. E-Mail und Versandlimit prüfen.')
-      const changed = await db.from('profiles').update({role:a.role,name:a.name.trim()})
-        .eq('id',invited.data.user.id).select('id').single()
+      const changed = await db.from('profiles').update({role:developer?'admin':a.role,is_developer:developer,name:a.name.trim()})
+        .eq('id',invited.data.user.id).eq('is_test',false).eq('is_developer',false).select('id').single()
       if (changed.error) return reply(500,'Einladung verschickt. Profil und Rolle in Supabase prüfen.')
-    } else if (a.type === 'block') {
-      if (typeof a.id!=='string' || typeof a.blocked!=='boolean') return reply(400,'Ungültige Kontodaten.')
-      const changed = await db.from('profiles').update({blocked:a.blocked}).eq('id',a.id)
-        .neq('id',user.id).select('id').single()
-      if (changed.error) return reply(400,'Konto kann nicht geändert werden.')
-    } else if (a.type === 'deleteAccount') {
+    } else if (a.type === 'block' || a.type === 'deleteAccount') {
       if (typeof a.id!=='string') return reply(400,'Ungültige Kontodaten.')
-      const {data:target,error:lookup} = await db.from('profiles').select('id').eq('id',a.id).single()
+      const {data:target,error:lookup} = await db.from('profiles').select('id,role,is_developer,is_test').eq('id',a.id).single()
       if (lookup || !target) return reply(404,'Konto nicht gefunden.')
-      if (target.id===user.id) return reply(403,'Du kannst dein eigenes Konto nicht löschen.')
+      if (target.id===user.id || !mayManage(actor,target)) return reply(403,'Du darfst dieses Konto nicht ändern.')
+      if (a.type === 'block') {
+        if (typeof a.blocked!=='boolean') return reply(400,'Ungültige Kontodaten.')
+        const changed = await db.from('profiles').update({blocked:a.blocked}).eq('id',target.id).select('id').single()
+        return changed.error ? reply(400,'Konto kann nicht geändert werden.') : reply(200)
+      }
       // The profile cascades in the same transaction. Booking history prevents both deletions.
       const removed = await db.auth.admin.deleteUser(target.id)
       if (removed.error) return reply(409,'Konto konnte nicht gelöscht werden. Bei Ausleihen, Reservationen oder Kontrollen kannst du es nur sperren.')

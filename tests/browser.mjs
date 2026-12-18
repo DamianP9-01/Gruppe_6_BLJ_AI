@@ -31,8 +31,11 @@ try {
   await click('Admin')
   await page.getByRole('button',{name:/Konten/}).click()
   const row = email=>page.locator('.row').filter({hasText:email})
+  assert.equal(await page.getByText('Testkonto',{exact:true}).count(),0)
+  assert.equal(await row('dev@demo.test').getByRole('button').count(),0)
   assert.equal(await row('anika@demo.test').getByText('Löschen').count(),0)
   await click('Einladen')
+  assert.equal(await page.locator('option[value=developer]').count(),0)
   await page.getByLabel('Vor- und Nachname').fill('Test Person')
   await page.getByLabel('E-Mail').fill('test@demo.test')
   await click('Demokonto anlegen')
@@ -78,6 +81,33 @@ try {
   },qr)
   await installCamera()
   await page.locator('dialog .icon').click()
+  for(const [role,label,reserve,admin] of [
+    ['student','Test-Lernende',false,false],
+    ['office','Test-Geschäftsstelle',true,false],
+    ['admin','Test-Admin',true,true]
+  ]){
+    await switchTo('Sam Weber · Developer')
+    await click('Admin')
+    await page.getByRole('button',{name:/Konten/}).click()
+    await click('Testkonto')
+    await page.getByLabel('Testrolle').selectOption(role)
+    await click('Testkonto erstellen')
+    await page.getByText('Testkonto erstellt').waitFor()
+    assert.match(await page.getByLabel('E-Mail').inputValue(),/@demo\.example\.test$/)
+    assert.ok(await page.getByLabel('Passwort').inputValue())
+    assert.ok(await page.evaluate(()=>document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth))
+    await click('Als Testkonto anmelden')
+    await page.locator('.test-banner').filter({hasText:label}).waitFor()
+    assert.equal(await page.locator('nav').getByRole('button',{name:'Admin'}).isVisible(),admin)
+    assert.equal(await page.locator('nav').getByText('Planen').isVisible(),reserve)
+    if(admin){
+      await click('Admin')
+      await page.getByRole('button',{name:/Konten/}).click()
+      assert.equal(await page.getByText('Testkonto',{exact:true}).count(),0)
+      assert.equal(await row('dev@demo.test').count(),0)
+    }
+  }
+  console.log('Developer, direkte Testanmeldung und Navigation für alle drei Rollen erfolgreich.')
   await switchTo('Max Keller · Lernende')
   await click('Scannen')
   await click('Jetzt ausleihen')

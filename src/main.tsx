@@ -5,7 +5,7 @@ import '@fontsource/inter/latin-700.css'
 import './style.css'
 import { demo, load, setPassword, signIn, signOut, write } from './api'
 import { demoAccounts, demoPassword } from './demo'
-import { availability, kinds, roles, type Action, type Device, type Snapshot } from './model'
+import { availability, kinds, roleLabel, type Action, type Credentials, type Device, type Snapshot } from './model'
 import { Brand, date, Deadline, Icon, Modal, Picture, Scanner, Status, type SymbolName } from './ui'
 import { AdminSheet, Dashboard, Reservations, type Sheet } from './manage'
 
@@ -26,7 +26,7 @@ function Login({submit,busy,invited}:{submit:(email:string,password:string)=>voi
     {invited&&<small>Mindestens 12 Zeichen mit Gross- und Kleinbuchstaben und einer Zahl.</small>}
     <button disabled={busy} className="primary">{invited?'Passwort speichern':'Anmelden'}</button>
     {demo&&<><h3>Demokonten</h3><small>Passwort für alle Rollen · {demoPassword}</small>
-      {demoAccounts().map(p=><button key={p.id} type="button" className="outline" disabled={busy} onClick={()=>submit(p.email,demoPassword)}>{roles[p.role]} · {p.email}</button>)}</>}
+      {demoAccounts().map(p=><button key={p.id} type="button" className="outline" disabled={busy} onClick={()=>submit(p.email,demoPassword)}>{roleLabel(p)} · {p.email}</button>)}</>}
   </form>
 }
 
@@ -41,7 +41,7 @@ function App(){
   const [sheet,setSheet]=useState<Sheet|null>(null)
   const [account,setAccount]=useState(false)
   const [returning,setReturning]=useState<Device|null>(null)
-  const [success,setSuccess]=useState<{text:string;action:Action}|null>(null)
+  const [success,setSuccess]=useState<{text:string;action:Action;credentials?:Credentials}|null>(null)
   const [error,setError]=useState('')
   const revision=useRef(0)
   function close(){
@@ -109,9 +109,9 @@ function App(){
     if(!data||busy) return
     setBusy(true)
     try{
-      await write(data.me.id,action)
+      const credentials=await write(data.me,action)
       close()
-      setSuccess({text:message,action})
+      setSuccess({text:message,action,credentials})
       await refresh()
     } catch(e){fail(e);await refresh()}finally{setBusy(false)}
   }
@@ -152,10 +152,11 @@ function App(){
         <Icon name={icon}/><span className="wide">{name}</span><span className="mobile">{key==='ausleihen'?'Ausleihen':key==='start'?'Start':key==='reservationen'?'Planen':name}</span></button>)}</nav>
       <button className="profile" aria-label="Konto und Abmeldung" onClick={()=>setAccount(true)}>
         <span className="avatar">{me.name.split(' ').map(s=>s[0]).join('').slice(0,2)}</span>
-        <span className="wide"><strong>{me.name}</strong><small>{demo?'Demomodus':roles[me.role]}</small></span><Icon name="down" size={16}/>
+        <span className="wide"><strong>{me.name}</strong><small>{demo?'Demomodus':roleLabel(me)}</small></span><Icon name="down" size={16}/>
       </button>
     </div></header>
     {offline}
+    {me.is_test&&<p className="test-banner">{roleLabel(me)} · Nur Beispieldaten in diesem Browser</p>}
     <main className="wrap">
       {page==='start'&&<>
         <section className="hero"><div><h1>Hallo, {me.name.split(' ')[0]}!</h1>
@@ -199,15 +200,21 @@ function App(){
       {page==='reservationen'&&canReserve&&<Reservations {...controls} initial={view.id}/>}
       {page==='admin'&&admin&&<Dashboard {...controls} show={setSheet}/>}
     </main>
-    {account&&<Modal title={me.name} close={close}><p>{me.email} · {roles[me.role]}</p>
-      {demo&&<><h3>Demokonto wechseln</h3>{demoAccounts().map(p=><button key={p.id} disabled={busy||p.id===me.id} className="outline" onClick={()=>authenticate(p.email,demoPassword)}>{p.name} · {roles[p.role]}</button>)}</>}
+    {account&&<Modal title={me.name} close={close}><p>{me.email} · {roleLabel(me)}</p>
+      {demo&&<><h3>Demokonto wechseln</h3>{demoAccounts().map(p=><button key={p.id} disabled={busy||p.id===me.id} className="outline" onClick={()=>authenticate(p.email,demoPassword)}>{p.name===roleLabel(p)?p.name:p.name+' · '+roleLabel(p)}</button>)}</>}
       <button className="link" onClick={()=>authenticate()}><Icon name="logout"/>Abmelden</button></Modal>}
-    {sheet&&admin&&<Modal close={close} title={sheet.kind==='invite'?'Konto einladen':sheet.kind==='label'?'QR-Etikett':sheet.item.id?'Gerät bearbeiten':'Gerät erfassen'}><AdminSheet {...controls} sheet={sheet}/></Modal>}
+    {sheet&&admin&&<Modal close={close} title={sheet.kind==='test'?'Testkonto hinzufügen':sheet.kind==='invite'?'Konto einladen':sheet.kind==='label'?'QR-Etikett':sheet.item.id?'Gerät bearbeiten':'Gerät erfassen'}><AdminSheet {...controls} sheet={sheet}/></Modal>}
     {returning&&<Modal close={close} title="Rückgabe bestätigen"><p>Hast du {returning.name} ({returning.id}) mit Zubehör zurückgestellt?</p>
       <button className="primary" disabled={disabled} onClick={()=>run({type:'return',device:returning.id},'Rückgabe erfolgreich')}>Ja, zurückgeben</button>
       <button className="outline" onClick={close}>Abbrechen</button></Modal>}
     {success&&<Modal close={close} title={success.text}><div className="done"><Icon name="check" size={32}/></div>
       {deviceName&&<h3 className="text-center">{deviceName}</h3>}
+      {success.credentials&&me.is_developer&&<>
+        <p>Speichere die Zugangsdaten jetzt. Das Passwort wird nur hier angezeigt.</p>
+        <label>E-Mail<input readOnly value={success.credentials.email} onFocus={e=>e.target.select()}/></label>
+        <label>Passwort<input readOnly value={success.credentials.password} onFocus={e=>e.target.select()}/></label>
+        <button disabled={disabled} className="outline" onClick={()=>authenticate(success.credentials?.email,success.credentials?.password)}>Als Testkonto anmelden</button>
+      </>}
       <button className="primary" onClick={()=>success.action.type==='borrow'?go('ausleihen'):close()}>{success.action.type==='borrow'?'Meine Ausleihen':'OK'}</button></Modal>}
     {alert}
   </>

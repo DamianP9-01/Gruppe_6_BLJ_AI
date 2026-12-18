@@ -1,0 +1,83 @@
+import { test } from 'node:test'
+import { registerHooks } from 'node:module'
+import assert from 'node:assert/strict'
+
+// Run the actual Edge handler with simulated Auth and PostgREST, without network access.
+let handler
+globalThis.Deno = {
+  env:{get:key=>key==='SUPABASE_URL'?'https://local.example.test':undefined},
+  serve:callback=>{handler=callback}
+}
+const hooks = registerHooks({
+  resolve(specifier,ctx,next) {
+    if (specifier.startsWith('npm:@supabase/supabase-js@'))
+      return {shortCircuit:true,url:'data:text/javascript,export const createClient=()=>globalThis.mockDb'}
+    return next(specifier,ctx)
+  }
+})
+await import('../supabase/functions/admin/index.ts')
+hooks.deregister()
+
+const developer={role:'admin',is_developer:true,is_test:false,blocked:false}
+const create={type:'createTest',role:'admin',email:'ignored@example.org',password:'ignored'}
+async function request(actor,action,failProfile=false){
+  const calls=[]
+  globalThis.mockDb={
+    auth:{
+      getUser:async()=>({data:{user:{id:'me'}}}),
+      admin:{
+        createUser:async input=>{
+          calls.push(input)
+          return {data:{user:{id:'generated'}}}
+        },
+        deleteUser:async id=>{calls.push({removed:id});return {}}
+      }
+    },
+    from:()=>({
+      select(){return this},
+      eq(column,value){this[column]=value;return this},
+      update(fields){calls.push(fields);return this},
+      async single(){
+        if(this.id==='me') return {data:actor}
+        return {error:failProfile || this.id!=='generated' || this.is_test!==true}
+      }
+    })
+  }
+  const response=await handler(new Request('http://localhost/',{
+    method:'POST',headers:{authorization:'Bearer mock'},body:JSON.stringify(action)
+  }))
+  return {response,calls}
+}
+
+test('Edge rejects blocked developers, regular admins, test admins and forged roles',async()=>{
+  const admin={...developer,is_developer:false}
+  for(const actor of [admin,{...admin,is_test:true},{...developer,blocked:true},{...admin,role:'office'}]){
+    const {response,calls}=await request(actor,{...create,is_developer:true})
+    assert.equal(response.status,403)
+    assert.deepEqual(calls,[])
+  }
+  assert.equal((await request(developer,{...create,role:'developer'})).response.status,400)
+  assert.equal((await request(admin,{type:'invite',role:'developer'})).response.status,403)
+  assert.equal((await request({...admin,is_test:true},{type:'save'})).response.status,403)
+})
+
+test('Edge confirms only generated addresses and returns fresh credentials without caching',async()=>{
+  for(const role of ['student','office','admin']){
+    const {response,calls}=await request(developer,{...create,role})
+    assert.equal(response.status,200)
+    assert.equal(response.headers.get('cache-control'),'no-store')
+    const {email,password}=await response.json()
+    assert.match(email,/@demo\.example\.test$/)
+    assert.ok(password.length>=20)
+    assert.deepEqual(calls[0],{email,password,email_confirm:true})
+    assert.equal(calls[1].role,role)
+    assert.match(calls[1].name,/^Test-/)
+  }
+})
+
+test('Edge removes incomplete test accounts without exposing their password',async()=>{
+  const {response,calls}=await request(developer,create,true)
+  assert.equal(response.status,500)
+  assert.deepEqual(calls.at(-1),{removed:'generated'})
+  assert.equal((await response.json()).password,undefined)
+})

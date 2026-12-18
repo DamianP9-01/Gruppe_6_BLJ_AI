@@ -115,7 +115,32 @@ test('Loans, inspections and past reservations prevent account deletion',()=>{
   apply(db,inspector,{type:'check',id:'initial'},time)
   assert.throws(()=>remove('max'),/sperren/)
   assert.throws(()=>remove(inspector),/sperren/)
-  assert.equal(db.profiles.length,4)
+  assert.equal(db.profiles.length,5)
+})
+test('Only developers can provision test accounts and invite developers',()=>{
+  const db=sample()
+  const create={type:'createTest',role:'admin'}
+  const invite={type:'invite',role:'developer',email:'new@demo.test',name:'New'}
+  for(const id of ['max','lea','anika']){
+    assert.throws(()=>apply(db,id,create))
+    assert.throws(()=>apply(db,id,invite))
+  }
+  assert.throws(()=>apply(db,'dev',{...create,role:'developer'}))
+  assert.throws(()=>apply(db,'anika',{...invite,role:'admin',email:'x@demo.example.test'}))
+  apply(db,'dev',invite)
+  assert.equal(db.profiles.at(-1).is_developer,true)
+  const {email}=apply(db,'dev',create)
+  const testAdmin=db.profiles.find(p=>p.email===email)
+  assert.equal(testAdmin.is_test,true)
+  assert.throws(()=>apply(db,testAdmin.id,create))
+  for(const id of ['dev',testAdmin.id]){
+    assert.throws(()=>apply(db,'anika',{type:'block',id,blocked:true}))
+    assert.throws(()=>apply(db,'anika',{type:'deleteAccount',id}))
+  }
+  apply(db,'dev',{type:'block',id:testAdmin.id,blocked:true})
+  assert.throws(()=>member(db,testAdmin.id))
+  apply(db,'dev',{type:'deleteAccount',id:testAdmin.id})
+  assert.throws(()=>member(db,testAdmin.id))
 })
 test('Scanner accepts inventory numbers and first-party device links',()=>{
   const origin='https://material.example'

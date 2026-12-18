@@ -25,6 +25,7 @@ npm.cmd run dev
 | Max Keller | Lernende | max@demo.test |
 | Lea Meier | Geschäftsstelle | lea@demo.test |
 | Anika Frei | Admin | anika@demo.test |
+| Sam Weber | Developer | dev@demo.test |
 
 Alle Demokonten haben das Testpasswort `Material2026Demo`. Auch im Demo-Adminbereich hinzugefügte Konten verwenden dieses Passwort. Der Demomodus versendet keine E-Mails. Alle Daten liegen im lokalen Browserspeicher und können dort geändert werden. Die Rolle wechselt auch in anderen Tabs desselben Ursprungs. Für einen Neustart die Website-Daten der Demo löschen. Echte Personen- und Inventardaten nur in der eingerichteten Supabase-Version verwenden.
 
@@ -88,6 +89,25 @@ Als Admin einloggen, im Bestand Geräte erfassen und unter «Konten» die Benutz
 **Fehlerhafte Einladung korrigieren** – Unter «Admin → Konten» beim betroffenen Konto «Löschen» wählen, Name und E-Mail prüfen und mit «Endgültig löschen» bestätigen. Danach die Person mit den richtigen Angaben neu einladen. Das Löschen entfernt den Auth-Zugang samt Profil und macht offene Einladungslinks ungültig. Das eigene Konto ist geschützt. Konten mit Ausleihen, Reservationen oder Rückgabekontrollen bleiben auch nach Abschluss der Buchung erhalten. Bei Bedarf «Sperren» verwenden.
 
 Die Funktion benötigt die Migration `delete_unused_accounts` und eine aktuelle Version von `admin`. Der Fremdschlüssel von `profiles.id` zu `auth.users.id` löscht das Profil beim Löschen des Auth-Kontos mit. Die Fremdschlüssel von Ausleihen und Reservationen verhindern bei vorhandener Historie die gesamte Löschung.
+
+#### Developer und Testkonten
+
+Developer haben alle Admin-Rechte. Nur sie können unter **Admin → Konten → Testkonto** die Rollen **Test-Lernende**, **Test-Geschäftsstelle** und **Test-Admin** anlegen. Wähle eine Rolle und klicke auf «Testkonto erstellen». Sichere die angezeigte E-Mail-Adresse und das Passwort vor dem Schliessen. Mit «Als Testkonto anmelden» wechselst du direkt zur gewählten Rolle. Für einen späteren Login verwende die normale Anmeldemaske. Zurück zum Developer gelangst du über «Abmelden» und deinen bisherigen Login.
+
+Die Edge Function erzeugt die Anmeldeadresse unter `@demo.example.test` und ein zufälliges Passwort. Sie bestätigt ausschliesslich diese generierten Adressen direkt. Die App zeigt das Passwort einmal an. Bei Verlust kann ein Developer den Testzugang löschen und neu erstellen. Reguläre Konten erhalten weiterhin eine Einladung. Nur Developer können unter «Einladen» weitere Developer auswählen oder Developer- und Testzugänge verwalten.
+
+Ein Hinweis bei der Anmeldung kennzeichnet die Testrolle. Die Testkonten teilen sich einen Beispielbestand im selben Browserprofil und auf derselben Domain. So kannst du z. B. mit Test-Lernende eine Kamera zurückgeben und mit Test-Admin die Rückgabe kontrollieren. Änderungen bleiben in diesem Browser. Ein Test-Admin simuliert Einladungen, Sperren und Löschungen mit Beispieldaten. Für Abnahmetests mit echten Datenbankbuchungen separate reguläre Konten in einem isolierten Projekt verwenden.
+
+Im Gruppenprojekt ist die erste Developer-Rolle vergeben. Für ein neues Projekt zuerst die Migration `developer_test_accounts` und dann die Admin-Funktion bereitstellen. Ein bestätigtes Admin-Konto im SQL Editor über seine geprüfte Auth-UUID freischalten. Die bestehende Rolle `admin` bleibt für Buchungen erhalten.
+
+```sql
+update public.profiles p set is_developer = true
+from auth.users u
+where p.id = 'UUID-AUS-AUTH'::uuid and p.id = u.id
+  and p.role = 'admin' and not p.blocked and not p.is_test
+  and u.email_confirmed_at is not null and p.email = lower(u.email)
+returning p.id, p.is_developer;
+```
 
 ### 5. Railway und Installation
 

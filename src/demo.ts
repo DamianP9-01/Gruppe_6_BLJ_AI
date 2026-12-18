@@ -1,9 +1,15 @@
-import { availability, roles, validId, type Action, type Inventory, type Profile } from './model.ts'
+import { availability, mayManage, roles, validId, type Action, type Inventory, type Profile } from './model.ts'
+import { testAccount, testDomain } from '../supabase/functions/admin/accounts.ts'
+
+const developer: Profile = {
+  id:'dev', name:'Sam Weber', email:'dev@demo.test', role:'admin', is_developer:true, blocked:false
+}
 
 export const accounts: Profile[] = [
   {id:'max', name:'Max Keller', email:'max@demo.test', role:'student', blocked:false},
   {id:'lea', name:'Lea Meier', email:'lea@demo.test', role:'office', blocked:false},
-  {id:'anika', name:'Anika Frei', email:'anika@demo.test', role:'admin', blocked:false}
+  {id:'anika', name:'Anika Frei', email:'anika@demo.test', role:'admin', blocked:false},
+  developer
 ]
 export const demoPassword = 'Material2026Demo'
 export function sample(): Inventory {
@@ -72,23 +78,34 @@ export function apply(db: Inventory, id: string, a: Action, time = Date.now()) {
     }
     case 'block': {
       const target = db.profiles.find(p => p.id === a.id)
-      if (!target || id === a.id) throw Error('Konto kann nicht geändert werden.')
+      if (!target || id === a.id || !mayManage(user,target)) throw Error('Konto kann nicht geändert werden.')
       target.blocked = a.blocked
       break
     }
     case 'deleteAccount': {
       const index = db.profiles.findIndex(p => p.id === a.id)
-      if (index === -1 || id === a.id) throw Error('Konto kann nicht gelöscht werden.')
+      if (index === -1 || id === a.id || !mayManage(user,db.profiles[index])) throw Error('Konto kann nicht gelöscht werden.')
       if (db.loans.some(l => l.user_id === a.id || l.checked_by === a.id) ||
           db.reservations.some(r => r.user_id === a.id))
         throw Error('Dieses Konto hat Ausleihen, Reservationen oder Kontrollen. Du kannst es sperren.')
       db.profiles.splice(index,1)
       break
     }
-    case 'invite':
-      if (!a.name.trim() || !Object.hasOwn(roles,a.role) || db.profiles.some(p => p.email === a.email))
+    case 'createTest': {
+      if (!user.is_developer || user.is_test) throw Error('Nur Developer dürfen Testkonten erstellen.')
+      const account = testAccount(a.role)
+      db.profiles.push({id:uid(), ...account})
+      return {email:account.email,password:demoPassword}
+    }
+    case 'invite': {
+      const isDeveloper = a.role === 'developer'
+      const role = a.role === 'developer' ? 'admin' : a.role
+      if (isDeveloper && (!user.is_developer || user.is_test)) throw Error('Developer-Rechte erforderlich.')
+      if (!a.name.trim() || !Object.hasOwn(roles,role) || a.email.trim().toLowerCase().endsWith(testDomain) ||
+          db.profiles.some(p => p.email === a.email))
         throw Error('Ungültige Angaben oder E-Mail bereits vergeben.')
-      db.profiles.push({id:uid(), name:a.name, email:a.email, role:a.role, blocked:false})
+      db.profiles.push({id:uid(), name:a.name, email:a.email, role, is_developer:isDeveloper, blocked:false})
+    }
   }
 }
 
@@ -96,7 +113,11 @@ const key = 'material-demo-v1'
 const loginKey = key + '-login'
 function read(): Inventory {
   const raw = localStorage.getItem(key)
-  if (raw) return JSON.parse(raw)
+  if (raw) {
+    const data: Inventory = JSON.parse(raw)
+    if (!data.profiles.some(p => p.id === developer.id)) data.profiles.push({...developer})
+    return data
+  }
   const data = sample()
   localStorage.setItem(key,JSON.stringify(data))
   return data
@@ -105,7 +126,8 @@ export function who() { return localStorage.getItem(loginKey) ?? 'max' }
 export function demoAccounts() { return read().profiles.filter(p => !p.blocked) }
 export function demoLoad() {
   const data = read()
-  return { ...data, me: member(data,who()) }
+  const me = member(data,who())
+  return me.is_test ? testLoad(me) : { ...data, me }
 }
 export function demoLogin(email: string, password: string) {
   const data = read()
@@ -114,12 +136,22 @@ export function demoLogin(email: string, password: string) {
   localStorage.setItem(loginKey,member(data,user.id).id)
 }
 export function demoLogout() { localStorage.setItem(loginKey,'') }
-export async function demoWrite(id: string, action: Action) {
+// All test roles in this browser share a sample inventory, separate from the demo login list.
+const testKey = 'material-test-v1'
+export function testLoad(me: Profile) {
+  const raw = localStorage.getItem(testKey)
+  const data: Inventory = raw ? JSON.parse(raw) : sample()
+  data.profiles = data.profiles.filter(p => p.id !== me.id && !p.is_developer)
+  data.profiles.push(me)
+  return { ...data, me }
+}
+export async function demoWrite(me: Profile, action: Action) {
+  const storageKey = me.is_test ? testKey : key
   const commit = () => {
-    const data = read()
-    apply(data,id,action)
-    localStorage.setItem(key,JSON.stringify(data))
+    const data = me.is_test ? testLoad(me) : read()
+    const result = apply(data,me.id,action)
+    localStorage.setItem(storageKey,JSON.stringify(data))
+    return result
   }
-  if (navigator.locks) await navigator.locks.request(key,commit)
-  else commit()
+  return navigator.locks ? navigator.locks.request(storageKey,commit) : commit()
 }

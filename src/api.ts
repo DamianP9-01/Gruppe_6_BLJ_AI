@@ -1,5 +1,5 @@
-import type { Action, Snapshot } from './model'
-import { demoLoad, demoLogin, demoLogout, demoWrite, who } from './demo'
+import type { Action, Credentials, Profile, Snapshot } from './model'
+import { demoLoad, demoLogin, demoLogout, demoWrite, testLoad, who } from './demo'
 
 const env = import.meta.env
 export const demo = env.VITE_DEMO === 'true' ||
@@ -22,7 +22,7 @@ export async function load(): Promise<Snapshot | null> {
   if (!data.session) return null
   const res = await sb.rpc('inventory')
   if (res.error) throw Error(res.error.message)
-  return res.data
+  return res.data.me.is_test ? testLoad(res.data.me) : res.data
 }
 export async function signIn(email: string, password: string) {
   if (demo) return demoLogin(email,password)
@@ -38,9 +38,9 @@ export async function signOut() {
   const {error} = await (await client()).auth.signOut({scope:'local'})
   if (error) throw Error('Abmelden fehlgeschlagen. Bitte erneut versuchen.')
 }
-export async function write(me: string, action: Action) {
+export async function write(me: Profile, action: Action): Promise<Credentials | undefined> {
   if (!navigator.onLine) throw Error('Bitte stelle die Internetverbindung wieder her.')
-  if (demo) return demoWrite(me,action)
+  if (demo || me.is_test) return demoWrite(me,action)
   const sb = await client()
   if ('device' in action) {
     const {error} = await sb.rpc('book',{request:action})
@@ -51,5 +51,6 @@ export async function write(me: string, action: Action) {
       const detail = await error?.context?.json?.().catch(() => null)
       throw Error(detail?.error || data?.error || 'Admin-Aktion fehlgeschlagen.')
     }
+    if (action.type === 'createTest') return data
   }
 }

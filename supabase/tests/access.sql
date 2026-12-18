@@ -8,6 +8,20 @@ update public.profiles set role='office' where email='office@example.test';
 update public.profiles set blocked=true where email='blocked@example.test';
 insert into public.devices(id,name,kind) values ('TEST-CAM','Test','camera');
 
+insert into auth.users(id,email) values
+ ('00000000-0000-4000-a000-000000000004','admin-12345678@demo.example.test'),
+ ('00000000-0000-4000-a000-000000000005','developer@example.test');
+update public.profiles set role='admin' where id='00000000-0000-4000-a000-000000000004';
+update public.profiles set role='admin',is_developer=true where id='00000000-0000-4000-a000-000000000005';
+do $$
+begin
+  begin
+    update public.profiles set is_developer=true where id='00000000-0000-4000-a000-000000000004';
+    raise exception 'Test-Developer zugelassen';
+  exception when check_violation then null;
+  end;
+end $$;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-a000-000000000001',true);
 select public.book('{"type":"borrow","device":"TEST-CAM"}');
@@ -71,6 +85,29 @@ begin
   exception when raise_exception then
     if sqlerrm<>'Dein Konto ist gesperrt oder fehlt.' then raise; end if;
   end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-a000-000000000004',true);
+do $$
+declare
+  snapshot jsonb := public.inventory();
+begin
+  if snapshot-'me' <> '{}'::jsonb or snapshot->'me'->>'is_test' is distinct from 'true'
+    or exists(select from public.devices) or exists(select from public.profiles where id<>auth.uid())
+    or exists(select from public.loans) or exists(select from public.reservations)
+  then raise exception 'Test-Admin sieht Echtdaten'; end if;
+  begin
+    perform public.book(jsonb_build_object('type','reserve','device','TEST-CAM',
+      'starts',now()+interval '3 days','ends',now()+interval '4 days'));
+    raise exception 'Test-Admin darf buchen';
+  exception when raise_exception then
+    if sqlerrm<>'Konto gesperrt oder nicht angemeldet.' then raise; end if;
+  end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-a000-000000000005',true);
+do $$
+begin
+  if private.my_role() is distinct from 'admin' or jsonb_array_length(public.inventory()->'profiles')<5
+    then raise exception 'Developer fehlen Admin-Rechte'; end if;
 end $$;
 reset role;
 do $$
