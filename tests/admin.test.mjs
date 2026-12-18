@@ -33,9 +33,16 @@ async function request(actor,action,failProfile=false){
         deleteUser:async id=>{calls.push({removed:id});return {}}
       }
     },
-    from:()=>({
+    from:table=>({
       select(){return this},
       eq(column,value){this[column]=value;return this},
+      delete(){this.removing=true;return this},
+      async maybeSingle(){
+        assert.equal(this.removing,true)
+        calls.push({table,id:this.id,name:this.name})
+        if(this.id==='USED') return {error:{code:'23503'}}
+        return {data:this.id==='NEW'?{id:this.id}:null}
+      },
       update(fields){calls.push(fields);return this},
       async single(){
         if(this.id==='me') return {data:actor}
@@ -59,6 +66,28 @@ test('Edge rejects blocked developers, regular admins, test admins and forged ro
   assert.equal((await request(developer,{...create,role:'developer'})).response.status,400)
   assert.equal((await request(admin,{type:'invite',role:'developer'})).response.status,403)
   assert.equal((await request({...admin,is_test:true},{type:'save'})).response.status,403)
+})
+
+test('Edge limits device removal to active admins and checks the confirmed ID and name',async()=>{
+  const admin={...developer,is_developer:false}
+  const action={type:'deleteDevice',id:'NEW',name:'Kamera'}
+  for(const actor of [{...admin,is_test:true},{...developer,blocked:true},{role:'office'},{role:'student'}]){
+    const {response,calls}=await request(actor,action)
+    assert.equal(response.status,403)
+    assert.deepEqual(calls,[])
+  }
+  for(const actor of [admin,developer]){
+    const {response,calls}=await request(actor,action)
+    assert.equal(response.status,200)
+    assert.deepEqual(calls,[{table:'devices',id:'NEW',name:'Kamera'}])
+  }
+  for(const change of [{id:''},{id:'*'},{name:null}]){
+    assert.equal((await request(admin,{...action,...change})).response.status,400)
+  }
+  const used=await request(admin,{...action,id:'USED'})
+  assert.equal(used.response.status,409)
+  assert.match((await used.response.json()).error,/deaktivieren/)
+  assert.equal((await request(admin,{...action,id:'MISSING'})).response.status,409)
 })
 
 test('Edge confirms only generated addresses and returns fresh credentials without caching',async()=>{

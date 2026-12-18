@@ -16,6 +16,7 @@ export type Action =
   | { type: 'borrow' | 'return'; device: string }
   | { type: 'reserve'; device: string; starts: string; ends: string }
   | { type: 'save'; item: Device; create: boolean }
+  | { type: 'deleteDevice'; id: string; name: string }
   | { type: 'check'; id: string }
   | { type: 'block'; id: string; blocked: boolean }
   | { type: 'deleteAccount'; id: string }

@@ -6,7 +6,7 @@ Die Materialausleihe ist eine mobile React-PWA für das Basislehrjahr Mediamatik
 
 ## Projektstand und nächste Aufgaben
 
-Stand 18.12.2026 – Supabase ist verbunden. Die Migrationen [developer_test_accounts](supabase/migrations/20261218080137_developer_test_accounts.sql) und [device_categories](supabase/migrations/20261218082420_device_categories.sql) sowie die Edge Function `admin` Version 6 sind aktiv. Ein bestätigtes Admin-Konto hat die Developer-Rolle. Reguläre Registrierung per Einladung. Keine erneute Ersteinrichtung durchführen.
+Stand 18.12.2026 – Supabase ist verbunden. Alle Migrationen bis einschliesslich [delete_unused_devices](supabase/migrations/20261218083526_delete_unused_devices.sql) sowie die Edge Function `admin` Version 7 sind aktiv. Ein bestätigtes Admin-Konto hat die Developer-Rolle. Reguläre Registrierung per Einladung. Keine erneute Ersteinrichtung durchführen.
 
 1. **Migrationsstand** – Tabellen, Funktionen, Trigger, Indizes und RLS wurden am 17.12.2026 mit [der Basismigration](supabase/migrations/20261217000100_material.sql) abgeglichen. Die Basis ist als angewendet registriert. Die Migration [delete_unused_accounts](supabase/migrations/20261217151108_delete_unused_accounts.sql) ist aktiv. Vor weiteren Änderungen die Migrationshistorie prüfen.
 2. **Abnahme** mit getrennten regulären Konten in einem isolierten Testprojekt durchführen. Bei gleichzeitiger Ausleihe darf genau eine Buchung gelingen. Einladung, Passwortvergabe, Sperre, Reservation und Rückgabekontrolle prüfen. Die [Testkonten für Vorführungen](README.md#developer-und-testkonten) arbeiten nur mit Beispieldaten im Browser.
@@ -24,6 +24,7 @@ Stand 18.12.2026 – Supabase ist verbunden. Die Migrationen [developer_test_acc
 - `src/main.tsx` steuert Navigation und Sitzung, `src/ui.tsx` Scanner und Etiketten, `src/manage.tsx` Reservationen und Administration. Geräte-Links wie `/?geraet=CAM-001` müssen die Anmeldung überstehen.
 - `src/api.ts` lädt `inventory`, bucht über `book` und sendet Admin-Aktionen an `supabase/functions/admin/index.ts`. Halte `src/model.ts`, `src/demo.ts` und PostgreSQL synchron. Neue Änderungen als eigene Migrationen unter `supabase/migrations/` ablegen.
 - Neue Gerätekategorien in `src/model.ts` unter `kinds` mit passendem Standardbild in `public/devices/<kind>.webp` pflegen. `tripod` und `other` bleiben für bestehende Geräte erhalten.
+- Geräte nur über die Admin-Funktion nach Bestätigung von Name und ID löschen. Die Fremdschlüssel von Ausleihen und Reservationen schützen die gesamte Historie. Geräte mit Buchungen nur deaktivieren.
 - Nur `office` und `admin` reservieren. Im Intervall `[Start, Ende)` darf nur die reservierende Person ausleihen. Die nächste Reservation setzt die Frist. Keine automatische Rückgabe. Beide Rückgabewege beenden die eigene Ausleihe sofort, auch bei deaktivierten Geräten. Die spätere Kontrolle betrifft nur diese Ausleihe.
 - RLS, Gerätesperren und Datenbankregeln gegen Doppelbuchungen erhalten. Bei `verify_jwt=false` muss die Admin-Funktion selbst Token, Rolle und Sperrstatus prüfen. Nur statische Dateien cachen. Offline keine Buchungen.
 - Konten nur über die Admin-Funktion und Supabase Auth löschen. Das eigene Konto und die Historie von Ausleihen, Reservationen und Kontrollen schützen. Nur das Profil darf bei der Kontolöschung automatisch mitgelöscht werden.

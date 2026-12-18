@@ -112,8 +112,36 @@ do $$
 begin
   if private.my_role() is distinct from 'admin' or jsonb_array_length(public.inventory()->'profiles')<5
     then raise exception 'Developer fehlen Admin-Rechte'; end if;
+  begin
+    delete from public.devices where id='TEST-DRONE';
+    raise exception 'Direkte Gerätelöschung ohne Admin-Funktion';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 reset role;
+do $$
+declare
+  target text;
+begin
+  if not has_table_privilege('service_role','public.devices','delete')
+    or has_table_privilege('anon','public.devices','delete')
+    or has_table_privilege('authenticated','public.devices','delete')
+  then raise exception 'Falsche Löschrechte für Geräte'; end if;
+  delete from public.devices where id='TEST-DRONE';
+  if not found then raise exception 'Unbenutztes Gerät nicht gelöscht'; end if;
+  insert into public.reservations(device_id,user_id,starts,ends)
+    values('TEST-LENS','00000000-0000-4000-a000-000000000002',now()-interval '2 days',now()-interval '1 day');
+  insert into public.loans(device_id,user_id,started,returned,checked,checked_by)
+    values('TEST-HEADPHONES','00000000-0000-4000-a000-000000000001',now()-interval '1 day',now(),now(),
+      '00000000-0000-4000-a000-000000000005');
+  foreach target in array array['TEST-CAM','TEST-LENS','TEST-HEADPHONES'] loop
+    begin
+      delete from public.devices where id=target;
+      raise exception 'Gerät mit Historie gelöscht';
+    exception when foreign_key_violation then null;
+    end;
+  end loop;
+end $$;
 do $$
 declare
   unused uuid := '00000000-0000-4000-a000-000000000003';

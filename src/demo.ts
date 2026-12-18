@@ -71,6 +71,14 @@ export function apply(db: Inventory, id: string, a: Action, time = Date.now()) {
       else db.devices[index] = a.item
       break
     }
+    case 'deleteDevice': {
+      const index = db.devices.findIndex(d => d.id === a.id && d.name === a.name)
+      if (index === -1) throw Error('Gerät wurde geändert oder bereits gelöscht.')
+      if (db.loans.some(l=>l.device_id===a.id) || db.reservations.some(r=>r.device_id===a.id))
+        throw Error('Geräte mit Ausleihen oder Reservationen kannst du nur deaktivieren.')
+      db.devices.splice(index,1)
+      break
+    }
     case 'check': {
       const loan = db.loans.find(l => l.id === a.id && l.returned && !l.checked)
       if (!loan) throw Error('Keine offene Kontrolle.')

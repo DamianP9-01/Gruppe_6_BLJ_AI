@@ -77,6 +77,14 @@ Deno.serve(async req => {
       const checked = await db.from('loans').update({checked:new Date().toISOString(),checked_by:user.id})
         .eq('id',a.id).not('returned','is',null).is('checked',null).select('id').single()
       if (checked.error) return reply(409,'Keine offene Kontrolle.')
+    } else if (a.type === 'deleteDevice') {
+      if (typeof a.id!=='string' || !/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(a.id) ||
+          typeof a.name!=='string' || !a.name.trim()) return reply(400,'Ungültige Gerätedaten.')
+      // Foreign keys protect past bookings and serialize deletion against new bookings.
+      const removed = await db.from('devices').delete().eq('id',a.id).eq('name',a.name).select('id').maybeSingle()
+      if (removed.error?.code==='23503') return reply(409,'Geräte mit Ausleihen oder Reservationen kannst du nur deaktivieren.')
+      if (removed.error) return reply(500,'Gerät konnte nicht gelöscht werden.')
+      if (!removed.data) return reply(409,'Gerät wurde geändert oder bereits gelöscht.')
     } else if (a.type === 'save') {
       const {id,name,description,image,active,kind} = a.item
       if (typeof a.create!=='boolean' || typeof active!=='boolean' || typeof id!=='string')

@@ -73,6 +73,10 @@ export function AdminSheet({sheet,...props}:Controls & {sheet:Sheet}){
 export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>void}){
   const [tab,setTab]=useState(0)
   const [deleteId,setDeleteId]=useState<string|null>(null)
+  const [deviceToDelete,setDeviceToDelete]=useState<Device|null>(null)
+  const hasBookings=deviceToDelete && (data.loans.some(l=>l.device_id===deviceToDelete.id)
+    || data.reservations.some(r=>r.device_id===deviceToDelete.id))
+  const cancelDeviceDelete=()=>setDeviceToDelete(null)
   const target=data.profiles.find(p=>p.id===deleteId && p.id!==data.me.id && mayManage(data.me,p))
   const cancelDelete=()=>setDeleteId(null)
   const active=data.loans.filter(l=>!l.returned)
@@ -90,9 +94,25 @@ export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>v
     </div>
     {tab===0&&data.devices.map(item=><div className="row" key={item.id}><Picture item={item}/>
       <div className="grow"><h3>{item.name}</h3><small>{item.id}</small></div><Status item={item} data={data}/>
-      <div className="flex gap-2"><button className="outline" onClick={()=>show({kind:'edit',item})}><Icon name="edit"/>Bearbeiten</button>
-      <button className="outline" onClick={()=>show({kind:'label',item})}><Icon name="scan"/>QR-Code</button></div>
+      <div className="flex flex-wrap gap-2">
+        <button className="outline" onClick={()=>show({kind:'edit',item})}><Icon name="edit"/>Bearbeiten</button>
+        <button className="outline" onClick={()=>show({kind:'label',item})}><Icon name="scan"/>QR-Code</button>
+        <button className="outline danger" disabled={disabled} onClick={()=>setDeviceToDelete(item)}>Löschen</button>
+      </div>
     </div>)}
+    {deviceToDelete&&<Modal title={hasBookings?'Gerät kann nicht gelöscht werden':'Gerät löschen?'} close={cancelDeviceDelete}>
+      <div><h3>{deviceToDelete.name}</h3><p>{deviceToDelete.id}</p></div>
+      {hasBookings?<p>Für dieses Gerät gibt es Ausleihen oder Reservationen. Entferne unter «Bearbeiten» das Häkchen bei «Zur Ausleihe freigegeben», um es zu deaktivieren.</p>
+        :<p>Das Gerät wird endgültig aus dem Bestand entfernt. Geräte mit früheren Ausleihen oder Reservationen bleiben geschützt.</p>}
+      <button className="outline" onClick={cancelDeviceDelete}>Abbrechen</button>
+      {hasBookings?<button className="primary" onClick={()=>{
+        cancelDeviceDelete()
+        show({kind:'edit',item:deviceToDelete})
+      }}>Bearbeiten</button>:<button className="primary danger" disabled={disabled} onClick={()=>{
+        cancelDeviceDelete()
+        run({type:'deleteDevice',id:deviceToDelete.id,name:deviceToDelete.name},'Gerät gelöscht')
+      }}>Endgültig löschen</button>}
+    </Modal>}
     {(tab===1||tab===2)&&<>
       {!(tab===1?active:pending).length&&<p className="panel">Keine offenen Einträge.</p>}
       {(tab===1?active:pending).map(l=><div key={l.id} className="row">

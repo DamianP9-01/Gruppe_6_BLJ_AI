@@ -70,6 +70,30 @@ test('Admin can deactivate a loaned item, borrower can still return it',()=>{
   assert.throws(()=>apply(db,'max',borrow,time))
   assert.throws(()=>apply(db,'lea',slot(10,20),time))
 })
+test('Admins can remove unused devices only, including inactive devices',()=>{
+  const db=sample()
+  const remove={type:'deleteDevice',id:device,name:db.devices[0].name}
+  for(const user of ['max','lea']) assert.throws(()=>apply(db,user,remove),/Admin/)
+  assert.throws(()=>apply(db,'anika',{...remove,name:'Alter Name'}),/geändert/)
+  db.devices[0].active=false
+  apply(db,'anika',remove)
+  assert.ok(!db.devices.some(d=>d.id===device))
+  assert.throws(()=>apply(db,'anika',remove),/gelöscht/)
+  assert.throws(()=>apply(db,'max',borrow,time),/nicht gefunden/)
+})
+test('Loan history, inspections and past reservations prevent device deletion',()=>{
+  const db=sample()
+  const remove={type:'deleteDevice',id:device,name:db.devices[0].name}
+  apply(db,'max',borrow,time)
+  assert.throws(()=>apply(db,'anika',remove),/deaktivieren/)
+  apply(db,'max',back,time)
+  const loan=db.loans.find(l=>l.device_id===device)
+  apply(db,'anika',{type:'check',id:loan.id},time)
+  assert.throws(()=>apply(db,'anika',remove),/deaktivieren/)
+  const reserved=sample()
+  apply(reserved,'lea',slot(5,10),time)
+  assert.throws(()=>apply(reserved,'dev',remove,time+11*60000),/deaktivieren/)
+})
 test('Invitations and block status are admin-only and blocked accounts cannot act',()=>{
   const db=sample()
   const invite={type:'invite',name:'Demo',role:'office',email:'office@demo.test'}
