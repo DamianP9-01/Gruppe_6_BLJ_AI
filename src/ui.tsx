@@ -22,9 +22,14 @@ export function Icon({name,size=20}:{name:SymbolName;size?:number}) {
 export function Brand() {
   return <span className="brand"><img src="/icon.svg" alt=""/>Materialausleihe</span>
 }
+export function defaultImage(kind: Device['kind']) {
+  if (kind === 'tripod') return '/tripod.svg'
+  if (kind === 'other') return '/icon.svg'
+  return '/devices/'+kind+'.webp'
+}
 export function Picture({item}:{item:Device}) {
   const [failed,setFailed] = useState('')
-  const url = item.image && item.image !== failed ? item.image : item.kind === 'other' ? '/icon.svg' : '/'+item.kind+'.svg'
+  const url = item.image && item.image !== failed ? item.image : defaultImage(item.kind)
   return <img className="product" alt="" src={url} referrerPolicy="no-referrer" onError={()=>setFailed(url)}/>
 }
 export function Status({item,data}:{item:Device;data:Snapshot}) {

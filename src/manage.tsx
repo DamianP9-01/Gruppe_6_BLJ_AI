@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { kinds, roles, roleLabel, mayManage, type Device, type Role, type Action, type Snapshot } from './model'
-import { Icon, date, Deadline, Label, Modal, Picture, Status } from './ui'
+import { kinds, kindLabels, roles, roleLabel, mayManage, type Device, type Role, type Action, type Snapshot } from './model'
+import { Icon, date, Deadline, defaultImage, Label, Modal, Picture, Status } from './ui'
 import { demo } from './api'
 
 export type Controls = {
@@ -17,16 +17,25 @@ function field(e:FormEvent<HTMLFormElement>){
 }
 
 function Editor({item,run,disabled}:Controls & {item:Device}){
+  const [kind,setKind]=useState(item.kind)
   return <form className="stack" onSubmit={e=>{
     const value=field(e)
     run({type:'save',create:!item.id,item:{
-      id:value('id').toUpperCase(), name:value('name'),kind:value('kind') as Device['kind'],
+      id:value('id').toUpperCase(), name:value('name'),kind,
       description:value('description'),image:value('image'),active:!!value('active')
     }},'Gerät gespeichert')
   }}>
     <label>Geräte-ID<input required name="id" readOnly={!!item.id} pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,39}" maxLength={40} defaultValue={item.id} placeholder="CAM-005"/></label>
     <label>Gerätename<input name="name" defaultValue={item.name} required maxLength={90}/></label>
-    <label>Kategorie<select name="kind" defaultValue={item.kind}>{Object.entries(kinds).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+    <div className="line">
+      <label className="grow min-w-0">Kategorie
+        <select name="kind" value={kind} onChange={e=>setKind(e.target.value as Device['kind'])}>
+          {Object.entries(kinds).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+          {!(item.kind in kinds)&&<option value={item.kind}>{kindLabels[item.kind]}</option>}
+        </select>
+      </label>
+      <img className="product w-24 h-16" src={defaultImage(kind)} alt={'Standardbild für '+kindLabels[kind]}/>
+    </div>
     <label>Beschreibung<textarea name="description" defaultValue={item.description} maxLength={1500}/></label>
     <label>Bild-URL (optional)<input name="image" type="url" pattern="https://.+" defaultValue={item.image} placeholder="https://…"/></label>
     <label className="flex items-center gap-3"><input name="active" type="checkbox" defaultChecked={item.active}/>Zur Ausleihe freigegeben</label>

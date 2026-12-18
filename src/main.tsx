@@ -5,7 +5,7 @@ import '@fontsource/inter/latin-700.css'
 import './style.css'
 import { demo, load, setPassword, signIn, signOut, write } from './api'
 import { demoAccounts, demoPassword } from './demo'
-import { availability, kinds, roleLabel, type Action, type Credentials, type Device, type Snapshot } from './model'
+import { availability, kindLabels, roleLabel, type Action, type Credentials, type Device, type Snapshot } from './model'
 import { Brand, date, Deadline, Icon, Modal, Picture, Scanner, Status, type SymbolName } from './ui'
 import { AdminSheet, Dashboard, Reservations, type Sheet } from './manage'
 
@@ -183,7 +183,7 @@ function App(){
       {page==='details'&&<section className="narrow stack">
         <button className="link" onClick={()=>go('start')}><Icon name="back"/>Geräteübersicht</button>
         {!item||!status?<h1>Gerät nicht gefunden</h1>:<div className="panel detail stack">
-          <Picture item={item}/><div><small>{kinds[item.kind]} · {item.id}</small><h1>{item.name}</h1></div>
+          <Picture item={item}/><div><small>{kindLabels[item.kind]} · {item.id}</small><h1>{item.name}</h1></div>
           <p>{item.description}</p>
           {status.mine&&status.loan?<Deadline due={status.loan.due}/>:<>
           {status.current&&<p>Reservation bis {date(status.current.ends)}</p>}

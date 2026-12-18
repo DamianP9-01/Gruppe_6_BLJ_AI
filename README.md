@@ -84,7 +84,9 @@ VITE_SUPABASE_URL=https://PROJEKTREFERENZ.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HIER_ERSETZEN
 ```
 
-Als Admin einloggen, im Bestand Geräte erfassen und unter «Konten» die Benutzer einladen. Neue Geräte benötigen eine eindeutige, unveränderliche ID aus maximal 40 Zeichen (A–Z, Ziffern, Bindestrich, Unterstrich, Beginn mit Buchstabe oder Ziffer). Optional eine öffentliche HTTPS-Bildadresse aus einer vertrauenswürdigen Quelle eintragen. Ohne Bild verwendet die App die passende lokale Illustration. Inaktive Geräte bleiben für bereits laufende Rückgaben erreichbar.
+Als Admin einloggen, im Bestand Geräte erfassen und unter «Konten» die Benutzer einladen. Neue Geräte benötigen eine eindeutige, unveränderliche ID aus maximal 40 Zeichen (A–Z, Ziffern, Bindestrich, Unterstrich, Beginn mit Buchstabe oder Ziffer). Inaktive Geräte bleiben für bereits laufende Rückgaben erreichbar.
+
+Beim Erfassen stehen Kamera, Objektiv, Drohne, Laptop, Mikrofon und Kopfhörer zur Auswahl. Neben der Kategorie siehst du das [Standardbild](public/devices/). Die App verwendet es, wenn die Bild-URL leer ist oder das Bild nicht geladen werden kann. Die aktuelle Sicherheitsrichtlinie erlaubt für eigene HTTPS-Bildadressen nur die Domain der App. Bereits erfasste Geräte der Kategorien «Stativ» und «Sonstiges» behalten ihre Zuordnung, bis du eine neue Kategorie auswählst.
 
 **Fehlerhafte Einladung korrigieren** – Unter «Admin → Konten» beim betroffenen Konto «Löschen» wählen, Name und E-Mail prüfen und mit «Endgültig löschen» bestätigen. Danach die Person mit den richtigen Angaben neu einladen. Das Löschen entfernt den Auth-Zugang samt Profil und macht offene Einladungslinks ungültig. Das eigene Konto ist geschützt. Konten mit Ausleihen, Reservationen oder Rückgabekontrollen bleiben auch nach Abschluss der Buchung erhalten. Bei Bedarf «Sperren» verwenden.
 

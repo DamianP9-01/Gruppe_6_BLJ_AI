@@ -19,7 +19,9 @@ export function sample(): Inventory {
       {id:'CAM-001', name:'Canon EOS R6', kind:'camera', description:'Spiegellose Vollformatkamera mit 24–105 mm Objektiv, Akku, Ladegerät und SD-Karte.', active:true, image:''},
       {id:'LAP-002', name:'MacBook Pro 14″', kind:'laptop', description:'14-Zoll-Notebook für Videoschnitt und Bildbearbeitung. Netzteil und Ladekabel liegen bei.', active:true, image:''},
       {id:'MIC-003', name:'Shure MV7', kind:'mic', description:'Dynamisches Mikrofon für Podcasts und Sprachaufnahmen mit Tischständer und USB-Kabel.', active:true, image:''},
-      {id:'STA-004', name:'Manfrotto 055', kind:'tripod', description:'Höhenverstellbares Dreibeinstativ mit Kugelkopf, Schnellwechselplatte und Tragetasche.', active:true, image:''}
+      {id:'DRO-005', name:'Kameradrohne', kind:'drone', description:'Drohne mit Fernsteuerung, Akku und Ladegerät.', active:true, image:''},
+      {id:'KOP-006', name:'Studiokopfhörer', kind:'headphones', description:'Geschlossener Kopfhörer mit Audiokabel und Klinkenadapter.', active:true, image:''},
+      {id:'OBJ-007', name:'Zoomobjektiv', kind:'lens', description:'Zoomobjektiv mit Schutzdeckeln und Transporttasche.', active:true, image:''}
     ],
     loans: [{id:'initial', device_id:'LAP-002', user_id:'max', started:new Date(Date.now()-3600000).toISOString(), due:null, returned:null, checked:null}],
     reservations: []

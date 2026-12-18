@@ -6,7 +6,11 @@ insert into auth.users(id,email) values
  ('00000000-0000-4000-a000-000000000003','blocked@example.test');
 update public.profiles set role='office' where email='office@example.test';
 update public.profiles set blocked=true where email='blocked@example.test';
-insert into public.devices(id,name,kind) values ('TEST-CAM','Test','camera');
+insert into public.devices(id,name,kind) values
+  ('TEST-CAM','Test','camera'),
+  ('TEST-LENS','Test','lens'),
+  ('TEST-DRONE','Test','drone'),
+  ('TEST-HEADPHONES','Test','headphones');
 
 insert into auth.users(id,email) values
  ('00000000-0000-4000-a000-000000000004','admin-12345678@demo.example.test'),
