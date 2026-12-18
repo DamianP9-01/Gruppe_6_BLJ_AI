@@ -2,10 +2,10 @@ import type { Account, Role } from '../supabase/functions/admin/accounts.ts'
 export { roles, roleLabel, mayManage, type Role, type Credentials } from '../supabase/functions/admin/accounts.ts'
 export const kinds = {
   camera: 'Kamera', lens: 'Objektiv', drone: 'Drohne',
-  laptop: 'Laptop', mic: 'Mikrofon', headphones: 'Kopfhörer'
+  laptop: 'Laptop', mic: 'Mikrofon', headphones: 'Kopfhörer', tripod: 'Stativ'
 }
 // Existing devices can keep their previous category when edited.
-export const kindLabels = { ...kinds, tripod: 'Stativ', other: 'Sonstiges' }
+export const kindLabels = { ...kinds, other: 'Sonstiges' }
 export type Profile = Account & { id: string; name: string; email: string; blocked: boolean }
 export type Device = { id: string; name: string; kind: keyof typeof kindLabels; description: string; image: string; active: boolean }
 export type Loan = { id: string; device_id: string; user_id: string; started: string; due: string | null; returned: string | null; checked: string | null; checked_by?: string | null }

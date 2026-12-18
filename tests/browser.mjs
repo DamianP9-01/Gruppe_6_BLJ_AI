@@ -31,22 +31,23 @@ try {
   await click('Admin')
   await click('Gerät erfassen')
   const category = page.getByLabel('Kategorie')
-  const categories = {camera:'Kamera',lens:'Objektiv',drone:'Drohne',laptop:'Laptop',mic:'Mikrofon',headphones:'Kopfhörer'}
+  const categories = {camera:'Kamera',lens:'Objektiv',drone:'Drohne',laptop:'Laptop',mic:'Mikrofon',headphones:'Kopfhörer',tripod:'Stativ'}
   assert.deepEqual(await category.locator('option').allTextContents(),Object.values(categories))
   for(const [kind,name] of Object.entries(categories)){
     await category.selectOption(kind)
     const preview = page.getByAltText('Standardbild für '+name)
     await preview.evaluate(img=>img.decode())
-    assert.equal(await preview.getAttribute('src'),'/devices/'+kind+'.webp')
+    assert.equal(await preview.getAttribute('src'),kind==='tripod'?'/tripod.svg':'/devices/'+kind+'.webp')
   }
+  await category.selectOption('tripod')
   await page.getByLabel('Geräte-ID').fill('TEST-001')
   await page.getByLabel('Gerätename').fill('Testgerät')
   await click('Speichern')
   await click('OK')
   const saved = page.locator('.row').filter({hasText:'TEST-001'})
-  await saved.locator('img[src="/devices/headphones.webp"]').evaluate(img=>img.decode())
+  await saved.locator('img[src="/tripod.svg"]').evaluate(img=>img.decode())
   await saved.getByText('Bearbeiten').click()
-  assert.equal(await category.inputValue(),'headphones')
+  assert.equal(await category.inputValue(),'tripod')
   await category.selectOption('drone')
   await click('Speichern')
   await click('OK')

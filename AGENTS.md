@@ -23,7 +23,7 @@ Stand 18.12.2026 – Supabase ist verbunden. Alle Migrationen bis einschliesslic
 
 - `src/main.tsx` steuert Navigation und Sitzung, `src/ui.tsx` Scanner und Etiketten, `src/manage.tsx` Reservationen und Administration. Geräte-Links wie `/?geraet=CAM-001` müssen die Anmeldung überstehen.
 - `src/api.ts` lädt `inventory`, bucht über `book` und sendet Admin-Aktionen an `supabase/functions/admin/index.ts`. Halte `src/model.ts`, `src/demo.ts` und PostgreSQL synchron. Neue Änderungen als eigene Migrationen unter `supabase/migrations/` ablegen.
-- Neue Gerätekategorien in `src/model.ts` unter `kinds` mit passendem Standardbild in `public/devices/<kind>.webp` pflegen. `tripod` und `other` bleiben für bestehende Geräte erhalten.
+- Neue Gerätekategorien in `src/model.ts` unter `kinds` mit passendem Standardbild in `public/devices/<kind>.webp` pflegen. Für `tripod` gilt das ursprüngliche `public/tripod.svg`. Nur `other` ist auf bestehende Geräte beschränkt.
 - Geräte nur über die Admin-Funktion nach Bestätigung von Name und ID löschen. Die Fremdschlüssel von Ausleihen und Reservationen schützen die gesamte Historie. Geräte mit Buchungen nur deaktivieren.
 - Nur `office` und `admin` reservieren. Im Intervall `[Start, Ende)` darf nur die reservierende Person ausleihen. Die nächste Reservation setzt die Frist. Keine automatische Rückgabe. Beide Rückgabewege beenden die eigene Ausleihe sofort, auch bei deaktivierten Geräten. Die spätere Kontrolle betrifft nur diese Ausleihe.
 - RLS, Gerätesperren und Datenbankregeln gegen Doppelbuchungen erhalten. Bei `verify_jwt=false` muss die Admin-Funktion selbst Token, Rolle und Sperrstatus prüfen. Nur statische Dateien cachen. Offline keine Buchungen.
