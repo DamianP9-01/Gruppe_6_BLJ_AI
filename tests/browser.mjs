@@ -74,7 +74,7 @@ try {
   await page.getByRole('button',{name:/Konten/}).click()
   const row = email=>page.locator('.row').filter({hasText:email})
   assert.equal(await page.getByText('Testkonto',{exact:true}).count(),0)
-  assert.equal(await row('dev@demo.test').getByRole('button').count(),0)
+  assert.equal(await row('dev@demo.test').count(),0)
   assert.equal(await row('anika@demo.test').getByText('Löschen').count(),0)
   await click('Einladen')
   assert.equal(await page.locator('option[value=developer]').count(),0)
@@ -128,7 +128,15 @@ try {
     ['office','Test-Geschäftsstelle',true,false],
     ['admin','Test-Admin',true,true]
   ]){
-    await switchTo('Sam Weber · Developer')
+    assert.equal(await page.getByText(/Sam Weber|dev@demo.test/).count(),0)
+    // Exercise existing test roles without granting a Developer login.
+    await page.evaluate(({role,label})=>{
+      const key='material-demo-v1'
+      const db=JSON.parse(localStorage.getItem(key))
+      db.profiles.push({id:'test-'+role,name:label,email:role+'@demo.example.test',role,is_test:true,blocked:false})
+      localStorage.setItem(key,JSON.stringify(db))
+    },{role,label})
+    if (admin) await switchTo('Anika Frei · Admin')
     let editor
     if (admin) {
       editor = await context.newPage()
@@ -136,16 +144,7 @@ try {
       await editor.locator('.row').filter({ hasText: 'CAM-001' }).getByText('Bearbeiten').click()
       await editor.getByLabel('Beschreibung').fill('Interne Angaben')
     }
-    await click('Admin')
-    await page.getByRole('button',{name:/Konten/}).click()
-    await click('Testkonto')
-    await page.getByLabel('Testrolle').selectOption(role)
-    await click('Testkonto erstellen')
-    await page.getByText('Testkonto erstellt').waitFor()
-    assert.match(await page.getByLabel('E-Mail').inputValue(),/@demo\.example\.test$/)
-    assert.ok(await page.getByLabel('Passwort').inputValue())
-    assert.ok(await page.evaluate(()=>document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth))
-    await click('Als Testkonto anmelden')
+    await switchTo(label)
     await page.locator('.test-banner').filter({hasText:label}).waitFor()
     assert.equal(await page.locator('nav').getByRole('button',{name:'Admin'}).isVisible(),admin)
     assert.equal(await page.locator('nav').getByText('Planen').isVisible(),reserve)
@@ -160,7 +159,7 @@ try {
       assert.equal(await row('dev@demo.test').count(),0)
     }
   }
-  console.log('Developer, direkte Testanmeldung und Navigation für alle drei Rollen erfolgreich.')
+  console.log('Testanmeldung und Navigation für alle drei Rollen erfolgreich.')
   await switchTo('Max Keller · Lernende')
   await click('Scannen')
   await click('Jetzt ausleihen')
