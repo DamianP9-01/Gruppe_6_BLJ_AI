@@ -7,18 +7,18 @@ Die App verwaltet Geräte im Basislehrjahr Mediamatik. Alle Befehle in dieser An
 | Website | Eigener Einstieg | Lokal starten | Build und Veröffentlichung |
 | --- | --- | --- | --- |
 | Produktive App mit Echtdaten | [apps/production](apps/production/) | `npm run dev:production` · 5173 | `npm run build:production` → `dist/` · Railway baut `main` automatisch |
-| Vorführdemo mit Beispielen | [apps/demo](apps/demo/) | `npm run dev:demo` · 5175 | `npm run build:demo` · manuell auf `material-demo` |
-| Landingpage mit Video und Bildern | [apps/landing](apps/landing/) | `npm run dev:landing` · 5174 | `npm run build:landing` · manuell auf `material-landing` |
+| Vorführdemo mit Beispielen | [apps/demo](apps/demo/) | `npm run dev:demo` · 5175 | `npm run build:demo` · automatisch aus `main` auf `material-demo` |
+| Landingpage mit Video und Bildern | [apps/landing](apps/landing/) | `npm run dev:landing` · 5174 | `npm run build:landing` · automatisch aus `main` auf `material-landing` |
 
 Alle Befehle im Projektstamm ausführen. **Gemeinsam für App und Demo** sind [src/](src/) mit Oberfläche und Buchungsregeln sowie [public/](public/) mit PWA-Dateien und Gerätebildern. Die Landingpage verwendet daraus nur Logo und Kamerabild. Die produktive Datenbank und Admin-Funktion liegen in [supabase/](supabase/). Für Änderungen am Film genügt [apps/landing/content.ts](apps/landing/content.ts) zusammen mit den Medien im selben Teilprojekt.
 
-Vor einem Push Branch und Änderungsauswahl mit `git status -sb` und `git diff --cached --stat` prüfen. Alle drei Ordner gehören zu **einem** Git-Repository. Auch aus einem Unterordner überträgt `git push` alle ausstehenden Commits des Branches. Ein Push auf `main` kann die produktive App neu bauen. Für die beiden manuellen Dienste die [getrennten Veröffentlichungsbefehle](PRAESENTATION.md#auf-railway-veröffentlichen) verwenden.
+Vor einem Push Branch und Änderungsauswahl mit `git status -sb` und `git diff --cached --stat` prüfen. Alle drei Ordner gehören zu **einem** Git-Repository. Auch aus einem Unterordner überträgt `git push` alle ausstehenden Commits des Branches. Ein Push auf `main` startet für alle drei Dienste getrennte [Railway-Deployments](PRAESENTATION.md#auf-railway-veröffentlichen). Änderungen auf anderen Branches bleiben bis zur Übernahme in `main` offline.
 
 ## Präsentation
 
 [Landingpage](https://material-landing-production.up.railway.app/) · [Demo neu starten](https://material-demo-production.up.railway.app/?praesentation=1) · [Produktive App](https://gruppe6bljai-production.up.railway.app/)
 
-Die [Anleitung für Landingpage und Demo](PRAESENTATION.md) führt vom frischen Klon über die Medienpflege und Abnahme bis zur manuellen Veröffentlichung auf Railway. Beide Seiten laufen ohne Supabase-Einrichtung und ohne Änderungen an `.env.local`.
+Die [Anleitung für Landingpage und Demo](PRAESENTATION.md) führt vom frischen Klon über die Medienpflege und Abnahme bis zur automatischen Veröffentlichung auf Railway. Beide Seiten laufen ohne Supabase-Einrichtung und ohne Änderungen an `.env.local`.
 
 Nach `npm ci` die Landingpage mit `npm run dev:landing` starten. Ihr Demo-Button und QR-Code führen auch lokal zur veröffentlichten Demo. Für einen eigenen lokalen Demostand in einem zweiten Terminal `npm run build:demo` und danach `npm run preview:demo` ausführen. [Lokale Demo neu starten](http://localhost:4174/?praesentation=1) setzt die Beispieldaten dieses Browserprofils auf Port 4174 zurück.
 
@@ -45,7 +45,8 @@ npm.cmd run dev
 | Max Keller | Lernende | max@demo.test |
 | Lea Meier | Geschäftsstelle | lea@demo.test |
 | Anika Frei | Admin | anika@demo.test |
-| Sam Weber | Developer | dev@demo.test |
+
+In der Vorführdemo ist Admin die höchste Rolle. Developer-Zugänge und die Erstellung von Testkonten sind der echten App vorbehalten.
 
 Alle Demokonten haben das Testpasswort `Material2026Demo`. Auch im Demo-Adminbereich hinzugefügte Konten verwenden dieses Passwort. Der Demomodus versendet keine E-Mails. Alle Daten liegen im lokalen Browserspeicher und können dort geändert werden. Die Rolle wechselt auch in anderen Tabs desselben Ursprungs. Für einen Neustart die Website-Daten der Demo löschen. Echte Personen- und Inventardaten nur in der eingerichteten Supabase-Version verwenden.
 

@@ -4,18 +4,18 @@ Die Präsentation besteht aus zwei eigenständigen Websites. Die Landingpage zei
 
 | Ziel | Railway-Service | Veröffentlichung |
 | --- | --- | --- |
-| [Landingpage](https://material-landing-production.up.railway.app/) | `material-landing` | Manuell aus `.cache/material-landing/` |
-| [Demo öffnen und zurücksetzen](https://material-demo-production.up.railway.app/?praesentation=1) | `material-demo` | Manuell aus `.cache/material-demo/` |
+| [Landingpage](https://material-landing-production.up.railway.app/) | `material-landing` | Automatisch aus `main` mit `npm run build:landing` |
+| [Demo öffnen und zurücksetzen](https://material-demo-production.up.railway.app/?praesentation=1) | `material-demo` | Automatisch aus `main` mit `npm run build:demo` |
 | [Produktive App](https://gruppe6bljai-production.up.railway.app/) | `Gruppe_6_BLJ_AI` | Automatisch aus `main`, mit Supabase |
 
-Ein GitHub-Push aktualisiert die beiden Präsentationsseiten nicht. Eine Änderung am Film benötigt nur einen neuen Landingpage-Build. Änderungen an der App unter `src/` können Demo und Produktion betreffen.
+Jeder Push auf `main` startet drei unabhängige Builds. Auch bei reinen Medienänderungen die Ergebnisse aller drei Dienste prüfen. Ein Push auf `codex/landingpage` allein aktualisiert die Websites nicht.
 
 ## Vom frischen Klon zur lokalen Vorschau
 
 Benötigt werden Git, Node.js ab 22.18 (empfohlen 24 LTS) und npm. Alle Befehle laufen in PowerShell im Git-Stammverzeichnis mit `package.json`. Auf anderen Systemen `npm` statt `npm.cmd` verwenden.
 
 1. Im vorhandenen Projekt zuerst `git status -sb` und `git log -3 --oneline` prüfen. Lokale Änderungen erhalten. Bei einem neuen Arbeitsplatz das [Repository](https://github.com/DamianP9-01/Gruppe_6_BLJ_AI) klonen und ins Projektverzeichnis wechseln.
-2. Prüfen, ob `apps/landing/main.tsx` und `scripts/presentation.mjs` vorhanden sind. Solange die Präsentation noch nicht in `main` enthalten ist, im frischen Klon mit `git switch codex/landingpage` zum Präsentationsbranch wechseln.
+2. Auf dem aktuellen Stand von `main` prüfen, ob `apps/landing/main.tsx` und `scripts/presentation.mjs` vorhanden sind. Neue Änderungen auf einem Arbeitsbranch vorbereiten.
 3. Im frischen Klon `npm.cmd ci` ausführen. Die Präsentation braucht weder Zugangsdaten noch Migrationen. Eine vorhandene `.env.local` unverändert lassen.
 
 **Terminal 1 – Landingpage**
@@ -70,34 +70,19 @@ Bei einem Domainwechsel `app` und `demo` in `content.ts` sowie die Links in der 
 
 ## Auf Railway veröffentlichen
 
-Nur bei einem Veröffentlichungsauftrag ausführen. Die Railway-CLI muss angemeldet sein. [scripts/deploy.mjs](scripts/deploy.mjs) legt das Projekt `romantic-spontaneity` per Projekt-ID, die Umgebung `production` und den zum Ordner passenden Dienst fest. Ein Wechsel des in der CLI ausgewählten Service ändert das Ziel nicht. Bei einem Projektwechsel die ID im Skript prüfen. Beide Dienste verwenden Port 3000 und [scripts/presentation.Caddyfile](scripts/presentation.Caddyfile).
+Die drei Dienste im Projekt `romantic-spontaneity`, Umgebung `production`, sind mit `DamianP9-01/Gruppe_6_BLJ_AI` auf GitHub verbunden. Alle verwenden den Projektstamm und das gemeinsame [Dockerfile](Dockerfile).
 
-**Trockenlauf ohne Upload** – Der jeweilige Befehl baut frisch, prüft die Zielmarkierung in `site/index.html` sowie den Ordnerinhalt und zeigt den Railway-Befehl an. Das Skript akzeptiert nur Demo und Landingpage.
+1. Vor der Freigabe die Tests ausführen und Branch, Commits sowie Dateiauswahl prüfen. Nur die gewünschten Änderungen in `main` übernehmen und auf GitHub pushen.
+2. Railway übergibt `RAILWAY_SERVICE_NAME` beim Docker-Build. Der Name bestimmt den npm-Befehl und den ausgelieferten Ordner. Bei einer Umbenennung die Zuordnung im Dockerfile mitändern. Unbekannte Namen stoppen den Build.
+3. `Gruppe_6_BLJ_AI` baut `dist/` mit den drei produktiven Vite-Variablen und verwendet [Caddyfile](Caddyfile). Demo und Landingpage bauen jeweils `.cache/material-<Ziel>/site/` ohne Supabase und verwenden [scripts/presentation.Caddyfile](scripts/presentation.Caddyfile).
+4. Im Railway-Dashboard oder mit `railway service list` alle drei Dienste prüfen. Für jeden Dienst mit `railway deployment list --service NAME --environment production --limit 1 --json` den Status `SUCCESS` und `meta.commitHash` mit dem Commit auf GitHub vergleichen. Die Builds können unterschiedlich lange dauern.
+5. Auf allen drei Domains `/health` auf HTTP 200 und `ok` prüfen. Zusätzlich den oben beschriebenen Browser-Test durchführen. Die HTML-Markierung `material-target` muss je nach Dienst `production`, `demo` oder `landing` enthalten.
 
-```powershell
-npm.cmd run deploy:demo -- --dry-run
-npm.cmd run deploy:landing -- --dry-run
-```
-
-Jeder Build erzeugt unter `.cache/` einen eigenen Ordner mit `Dockerfile`, `Caddyfile` und `site/`. Nur die Demo bekommt zusätzlich `site/sw.js` über [scripts/service-worker.mjs](scripts/service-worker.mjs). Vor dem Upload den jeweiligen Ordner auf fremde Dateien prüfen. Der Build leert nur `site/`. Wegen `--no-gitignore` ausschliesslich den angegebenen Service-Ordner hochladen.
-
-**Demo** – bei Änderungen an beiden Diensten zuerst die Demo veröffentlichen und prüfen.
-
-```powershell
-npm.cmd run deploy:demo
-```
-
-**Landingpage** – für reine Medienänderungen genügt dieser Schritt.
-
-```powershell
-npm.cmd run deploy:landing
-```
-
-Beim jeweiligen Dienst den Deployment-Status und `/health` prüfen. Erwartet werden HTTP 200 und `ok`. Danach die öffentliche Seite wie oben testen. In der Übergabe Branch, Commit, geprüfte URLs und tatsächlich veröffentlichte Dienste angeben.
+Die älteren Befehle `npm run deploy:demo` und `npm run deploy:landing` laden direkt vom lokalen Rechner hoch. Nur für einen ausdrücklich gewünschten manuellen Eingriff verwenden. Im Normalbetrieb genügt der Push auf `main`. Der nächste automatische Build ersetzt einen manuellen Upload.
 
 ## Typische Probleme und Rücknahme
 
 - **Alte Demo sichtbar** – Alle Tabs der Demo schliessen und neu öffnen, damit der aktualisierte Service Worker aktiv werden kann. Mit einem frischen Browserprofil gegenprüfen. Der Neustart-Link ersetzt nur Beispieldaten.
 - **Bild oder Film fehlt** – Dateinamen und Pfad in `content.ts` mit `.cache/material-landing/site/medien/` vergleichen. Prüfen, ob der richtige Build hochgeladen wurde.
-- **Fehler nach dem Upload** – Den letzten funktionierenden Stand des betroffenen Dienstes aus einem sauberen Checkout neu bauen und nur diesen Dienst erneut veröffentlichen. Lokale Änderungen im Arbeitsverzeichnis erhalten.
-- **Demo abschalten** – `demo` in `apps/landing/content.ts` auf `''` setzen, Landingpage veröffentlichen und prüfen, dass Demo-Links und QR-Code verschwunden sind. Anschliessend nur das aktive Deployment von `material-demo` stoppen. Bereits gespeicherte Offline-Kopien können lokal nutzbar bleiben.
+- **Fehler nach dem Push** – Beim betroffenen Dienst Build-Logs und Commit prüfen. Bei Bedarf dessen letztes funktionierendes Deployment reaktivieren und die Korrektur über `main` veröffentlichen.
+- **Demo abschalten** – `demo` in `apps/landing/content.ts` auf `''` setzen, Landingpage veröffentlichen und prüfen, dass Demo-Links und QR-Code verschwunden sind. Vor dem dauerhaften Abschalten die automatische GitHub-Anbindung für `material-demo` trennen. Anschliessend nur das aktive Deployment von `material-demo` stoppen. Bereits gespeicherte Offline-Kopien können lokal nutzbar bleiben.

@@ -6,11 +6,11 @@ Die Materialausleihe ist eine mobile React-PWA für das Basislehrjahr Mediamatik
 
 ## Vor Änderungen das Ziel bestimmen
 
-- `apps/production/` startet die echte App. `npm run dev:production` und `npm run build:production` verlangen die Supabase-Konfiguration und `VITE_DEMO=false`. Das Dockerfile baut dieses Ziel.
-- `apps/demo/` startet die Vorführdemo samt Präsentationslink. `npm run dev:demo` nutzt Port 5175 ohne Supabase. `src/demo.ts` enthält auch Logik für Testkonten der echten App.
+- `apps/production/` startet die echte App. `npm run dev:production` und `npm run build:production` verlangen die Supabase-Konfiguration und `VITE_DEMO=false`. Das Dockerfile wählt für `Gruppe_6_BLJ_AI` dieses Ziel.
+- `apps/demo/` startet die Vorführdemo samt Präsentationslink. `npm run dev:demo` nutzt Port 5175 ohne Supabase. In der Demo sind nur Lernende, Geschäftsstelle und Admin verfügbar. Keine Developer freischalten, auch nicht aus älteren Browserdaten. `src/demo.ts` enthält auch Logik für Testkonten der echten App.
 - `apps/landing/` enthält Startseite, Texte, Film und Kurzanleitung. `npm run dev:landing` nutzt Port 5174.
 - `src/` und `public/` werden von App und Demo geteilt. Änderungen dort für beide prüfen. Die Landingpage importiert Logo und Kamerabild aus `public/`.
-- Ein Git-Branch umfasst alle Ordner. Vor einem Push Zielbranch und Commits prüfen. `main` löst den Produktivbuild aus. Für Präsentationsdienste ausschliesslich den passenden Befehl aus [PRAESENTATION.md](PRAESENTATION.md#auf-railway-veröffentlichen) verwenden. Ein Build allein veröffentlicht nichts.
+- Ein Git-Branch umfasst alle Ordner. Vor einem Push Zielbranch und Commits prüfen. Jeder Push auf `main` startet [alle drei Railway-Deployments](PRAESENTATION.md#auf-railway-veröffentlichen). Keine zusätzlichen manuellen Uploads im Normalbetrieb.
 
 ## Projektstand und nächste Aufgaben
 
@@ -22,7 +22,7 @@ Stand 18.12.2026 – Supabase ist verbunden. Alle Migrationen bis einschliesslic
 
 ## Lokal starten
 
-**Landingpage und Vorführdemo** – Lies zuerst [PRAESENTATION.md](PRAESENTATION.md). Starte die Landingpage mit `npm run dev:landing`, die separate Demo mit `npm run build:demo` und danach `npm run preview:demo`. Die folgenden Schritte zur App-Konfiguration sind dafür überflüssig. Bestehende `.env.local` erhalten. Texte, Medien und Ziele in `apps/landing/content.ts` pflegen. Der Demo-Link auf der lokalen Landingpage öffnet die veröffentlichte Demo und setzt deren Beispieldaten im Browser zurück. GitHub-Push und manuelle Veröffentlichung der beiden Railway-Services sind getrennte Vorgänge.
+**Landingpage und Vorführdemo** – Lies zuerst [PRAESENTATION.md](PRAESENTATION.md). Starte die Landingpage mit `npm run dev:landing`, die separate Demo mit `npm run build:demo` und danach `npm run preview:demo`. Die folgenden Schritte zur App-Konfiguration sind dafür überflüssig. Bestehende `.env.local` erhalten. Texte, Medien und Ziele in `apps/landing/content.ts` pflegen. Der Demo-Link auf der lokalen Landingpage öffnet die veröffentlichte Demo und setzt deren Beispieldaten im Browser zurück. Die drei Dienste beziehen denselben GitHub-Stand und bauen getrennt.
 
 - Node.js 22.18+ (empfohlen 24 LTS), `npm ci`, dann `npm run dev`. In PowerShell funktioniert auch `npm.cmd`.
 - **Demo:** Nur bei fehlender `.env.local` die `.env.example` kopieren. Mit `VITE_DEMO=true` Gerät `CAM-001` testen und über den Avatar die Rolle wechseln. Alle Tabs desselben Ursprungs teilen den Demostand. `Demo.html` ist eine separate Momentaufnahme.
@@ -46,6 +46,6 @@ Stand 18.12.2026 – Supabase ist verbunden. Alle Migrationen bis einschliesslic
 
 - `npm test` und `npm run test:unit` führen die Node-Tests in `tests/*.test.mjs` sowie Vitest in `tests/unit/` aus. Supabase bleibt simuliert. React-Tests verwenden jsdom mit der Zeitzone `Europe/Zurich`. `npm run build` prüft Typen, erstellt `dist/` und generiert den Service Worker. `npm run preview` dient der manuellen Prüfung.
 - Für `npm run test:browser` zuerst mit `VITE_DEMO=true` bauen. Chrome und Port 4173 werden benötigt. Der Test simuliert die Kamera nach jedem Seitenwechsel. [SQL-Zugriffstests](supabase/tests/access.sql) nur in einer isolierten Testdatenbank ausführen.
-- Railway baut `main` automatisch für `romantic-spontaneity` → `production` → `Gruppe_6_BLJ_AI`. Bei Konfigurationsfehlern die drei öffentlichen [Build-Variablen](README.md#4-frontend-verbinden) im Service prüfen und neu bauen. Keine Zugangsdaten, lokalen Umgebungsdateien oder persönlichen Kontodaten einchecken.
+- Railway baut `main` automatisch für `romantic-spontaneity` → `production` → `Gruppe_6_BLJ_AI`, `material-demo` und `material-landing`. Nur `Gruppe_6_BLJ_AI` benötigt Supabase. Bei Konfigurationsfehlern der echten App die drei öffentlichen [Build-Variablen](README.md#4-frontend-verbinden) im Service prüfen und neu bauen. Keine Zugangsdaten, lokalen Umgebungsdateien oder persönlichen Kontodaten einchecken.
 - Die [Admin-Funktion](README.md#3-geschützte-admin-funktion) separat in Supabase deployen. Einladungen führen auch beim Versand aus der lokalen App zur Railway-Website. Bei Domainwechsel die erste HTTPS-Adresse in `APP_ORIGIN`, Auth Site URL und Weiterleitung `/?einladung=1` abgleichen.
 - Kurze imperative Commit-Titel verwenden. In PRs Tests, offene Punkte, Migrationen und bei UI-Änderungen mobile Screenshots angeben. Diesen Stand bei relevanten Änderungen aktualisieren.
