@@ -14,7 +14,7 @@ RUN set -eu; \
         test -n "$VITE_SUPABASE_URL"; \
         test -n "$VITE_SUPABASE_PUBLISHABLE_KEY"; \
         npm run build:production; \
-        cp Caddyfile /Caddyfile; \
+        sed "s|https://supabase.invalid|$VITE_SUPABASE_URL|g" Caddyfile > /Caddyfile; \
         mv dist /site ;; \
       material-demo|material-landing) \
         unset VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY; \

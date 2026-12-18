@@ -1,5 +1,7 @@
 # Gruppe_6_BLJ_AI_Projekt – Materialausleihe
 
+> **Feature-Branch** · Für `codex/organisationen` gilt [Organisationen in der Materialausleihe](ORGANISATIONEN.md). Nur mit separatem Testprojekt arbeiten. Die folgenden Angaben zur Produktion dokumentieren den bisherigen Stand. Neue QR-Links benötigen eine Organisationskennung.
+
 Die App verwaltet Geräte im Basislehrjahr Mediamatik. Alle Befehle in dieser Anleitung laufen im Stammverzeichnis des Git-Repositories, in dem `package.json` liegt. Die Web-App erwartet die Domainwurzel `/` und eine feste HTTPS-Adresse für die Geräteetiketten. Den aktuellen Projektstand und die nächsten Prüfungen findest du in [AGENTS.md](AGENTS.md).
 
 ## Wo ändere ich was?

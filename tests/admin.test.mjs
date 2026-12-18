@@ -33,18 +33,25 @@ async function request(actor,action,failProfile=false){
         deleteUser:async id=>{calls.push({removed:id});return {}}
       }
     },
+    async rpc(name,{actor,request}){
+      assert.equal(name,'manage')
+      assert.equal(actor,'me')
+      const {id,org}=request
+      calls.push({id,org,name:request.name})
+      if(id==='NEW'||id==='existing') return {}
+      return {error:{code:'P0001',message:id==='USED'?'Nur deaktivieren':'Nicht gefunden'}}
+    },
     from:table=>({
       select(){return this},
       eq(column,value){this[column]=value;return this},
-      delete(){this.removing=true;return this},
       async maybeSingle(){
-        assert.equal(this.removing,true)
-        calls.push({table,id:this.id,name:this.name})
-        if(this.id==='USED') return {error:{code:'23503'}}
-        return {data:this.id==='NEW'?{id:this.id}:null}
+        if(table==='profiles'&&this.email==='existing@example.test') return {data:{id:'existing'}}
+        return {data:null}
       },
       update(fields){calls.push(fields);return this},
       async single(){
+        if(table==='organisations') return {data:{id:this.id}}
+        if(table==='memberships') return {data:this.org==='a'?{role:actor.role,state:'active'}:null}
         if(this.id==='me') return {data:actor}
         return {error:failProfile || this.id!=='generated' || this.is_test!==true}
       }
@@ -70,7 +77,7 @@ test('Edge rejects blocked developers, regular admins, test admins and forged ro
 
 test('Edge limits device removal to active admins and checks the confirmed ID and name',async()=>{
   const admin={...developer,is_developer:false}
-  const action={type:'deleteDevice',id:'NEW',name:'Kamera'}
+  const action={type:'deleteDevice',org:'a',id:'NEW',name:'Kamera'}
   for(const actor of [{...admin,is_test:true},{...developer,blocked:true},{role:'office'},{role:'student'}]){
     const {response,calls}=await request(actor,action)
     assert.equal(response.status,403)
@@ -79,7 +86,7 @@ test('Edge limits device removal to active admins and checks the confirmed ID an
   for(const actor of [admin,developer]){
     const {response,calls}=await request(actor,action)
     assert.equal(response.status,200)
-    assert.deepEqual(calls,[{table:'devices',id:'NEW',name:'Kamera'}])
+    assert.deepEqual(calls,[{org:'a',id:'NEW',name:'Kamera'}])
   }
   for(const change of [{id:''},{id:'*'},{name:null}]){
     assert.equal((await request(admin,{...action,...change})).response.status,400)
@@ -109,4 +116,17 @@ test('Edge removes incomplete test accounts without exposing their password',asy
   assert.equal(response.status,500)
   assert.deepEqual(calls.at(-1),{removed:'generated'})
   assert.equal((await response.json()).password,undefined)
+})
+
+test('Existing accounts receive a membership invitation only within the admin organisation',async()=>{
+  const actor={...developer,is_developer:false}
+  const invite={type:'invite',role:'office',org:'a',name:'Test',email:'existing@example.test',id:'forged'}
+  const result=await request(actor,invite)
+  assert.equal(result.response.status,200)
+  assert.deepEqual(result.calls,[{id:'existing',org:'a',name:'Test'}])
+  for(const change of [{org:'b'},{role:'admin'},{type:'block'},{type:'deleteAccount'},{type:'promote'}]){
+    const denied=await request(actor,{...invite,...change})
+    assert.equal(denied.response.status,403)
+    assert.deepEqual(denied.calls,[])
+  }
 })

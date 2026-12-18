@@ -29,5 +29,5 @@ jobs:
           tr -d '\r' < /tmp/headers > /tmp/headers.txt
           grep -Fxi 'Strict-Transport-Security: max-age=31536000; includeSubDomains' /tmp/headers.txt
           grep -Fxi 'X-Frame-Options: DENY' /tmp/headers.txt
-          grep -Fxi "Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://stjuchszfovtijydqmqk.supabase.co; manifest-src 'self'; font-src 'self'" /tmp/headers.txt
+          grep -Fxi "Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://example.supabase.co; manifest-src 'self'; font-src 'self'" /tmp/headers.txt
           grep -qi '<html' /tmp/index.html

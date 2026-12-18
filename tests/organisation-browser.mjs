@@ -1,0 +1,91 @@
+// Real production UI and PostgreSQL migrations, synthetic Auth and Edge transport.
+import {readFileSync,readdirSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import {PGlite} from '@electric-sql/pglite'
+import {btree_gist} from '@electric-sql/pglite/contrib/btree_gist'
+import {chromium} from 'playwright-core'
+import {build,preview} from 'vite'
+
+process.env.VITE_DEMO='false'
+process.env.VITE_SUPABASE_URL='https://example.supabase.co'
+process.env.VITE_SUPABASE_PUBLISHABLE_KEY='sb_publishable_test_only'
+const mode='live'
+const outDir='.cache/organisation-browser'
+await build({mode,logLevel:'error',build:{outDir:process.cwd()+'/'+outDir}})
+const db=new PGlite({extensions:{btree_gist}})
+const server=await preview({mode,build:{outDir:process.cwd()+'/'+outDir},preview:{host:'127.0.0.1',port:0}})
+const origin='http://127.0.0.1:'+server.httpServer.address().port
+let browser
+try {
+  await db.exec(`
+    create role authenticated;
+    create role service_role bypassrls;
+    create role anon;
+    create schema auth;
+    create schema extensions;
+    create table auth.users(id uuid primary key,email text);
+    create function auth.uid() returns uuid language sql as $$
+      select current_setting('request.jwt.claim.sub')::uuid
+    $$;
+  `)
+  for(const file of readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')).sort())
+    await db.exec(readFileSync('supabase/migrations/'+file,'utf8'))
+  const user={id:crypto.randomUUID(),email:'dev@example.test',role:'authenticated'}
+  await db.query('insert into auth.users values ($1,$2)',[user.id,user.email])
+  await db.exec(`update profiles set role='admin',name='Test Developer',is_developer=true;
+    select set_config('request.jwt.claim.sub','${user.id}',false);
+    insert into devices(org,id,name,kind) select id,'CAM-001','Canon','camera' from organisations;`)
+  browser=await chromium.launch({channel:'chrome'})
+  const page=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:'block'})
+  page.setDefaultTimeout(6000)
+  await page.route('https://example.supabase.co/**',async route=>{
+    const req=route.request()
+    const path=new URL(req.url()).pathname
+    const fields=req.postDataJSON()||{}
+    if(path==='/auth/v1/token') return route.fulfill({json:{access_token:'test',refresh_token:'test',expires_in:3600,token_type:'bearer',user}})
+    if(path==='/rest/v1/rpc/inventory'){
+      const result=await db.query('select public.inventory($1) as data',[fields.selected??null])
+      return route.fulfill({json:result.rows[0].data})
+    }
+    if(path==='/functions/v1/admin'){
+      await db.query('select public.manage($1,$2)',[user.id,fields])
+      return route.fulfill({json:{ok:true}})
+    }
+    return route.abort()
+  })
+  const click=name=>page.getByRole('button',{name}).first().click()
+  await page.goto(origin)
+  await page.getByLabel('E-Mail').fill(user.email)
+  await page.getByLabel('Passwort').fill('test')
+  await click('Anmelden')
+  await click(/Admin/)
+  await click(/Konten/)
+  await page.getByLabel('Neue Organisation').fill('Informatik')
+  await click('Organisation erstellen')
+  await click('OK')
+  const select=page.getByRole('combobox',{name:'Organisation'})
+  await select.selectOption({label:'Informatik · Developer'})
+  await page.getByText('Zurzeit sind keine Geräte verfügbar.').waitFor()
+  await click(/Admin/)
+  await click('Gerät erfassen')
+  await page.getByLabel('Geräte-ID').fill('CAM-001')
+  await page.getByLabel('Gerätename').fill('Canon R6 · Informatik')
+  await click('Speichern')
+  await click('OK')
+  await click('QR-Code')
+  const link=await page.locator('dialog a').getAttribute('href')
+  assert.match(link,/org=.+&geraet=CAM-001/)
+  await page.goto(origin)
+  await page.getByText('Canon R6 · Informatik').waitFor()
+  await select.selectOption({label:'Basislehrjahr Mediamatik · Developer'})
+  await page.getByText('Canon',{exact:true}).waitFor()
+  await page.goto(link)
+  await page.getByRole('heading',{name:'Canon R6 · Informatik'}).waitFor()
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await page.screenshot({path:'.cache/organisation-mobile.png'})
+  console.log('Organisation erstellt, gleiche Geräte-ID, Wechsel, gespeicherte Auswahl und QR-Link erfolgreich.')
+} finally {
+  await browser?.close()
+  server.httpServer.close()
+  await db.close()
+}

@@ -1,5 +1,7 @@
 # Repository Guidelines
 
+> **Feature-Branch** · Für `codex/organisationen` gilt [Organisationen in der Materialausleihe](ORGANISATIONEN.md). Nur mit separatem Testprojekt arbeiten. Die folgenden Angaben zur Produktion dokumentieren den bisherigen Stand. Neue QR-Links benötigen eine Organisationskennung.
+
 ## Einstieg
 
 Die Materialausleihe ist eine mobile React-PWA für das Basislehrjahr Mediamatik. Arbeite im Git-Stammverzeichnis mit `package.json` (ursprünglich `KI-Woche/dev`). Prüfe zuerst `git status -sb` und `git log -3 --oneline`. Bewahre lokale Änderungen. [README.md](README.md) enthält Einrichtung und Abnahmetests.

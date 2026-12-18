@@ -85,7 +85,7 @@ main.wrap {padding:32px 0 68px}
 .row {padding:14px 22px;gap:22px;flex-wrap:wrap}
 .row .product {width:88px;height:64px}
 .row .outline {min-height:40px;font-size:13px;padding:9px 15px}
-.row .grow {min-width:120px}
+.row .grow {min-width:120px;max-width:100%;overflow-wrap:anywhere}
 .loanLink {gap:17px;text-align:left;margin-right:auto;justify-content:start}
 .loanLink small {font-weight:400}
 .due {font-size:14px}
@@ -200,4 +200,15 @@ dialog::backdrop {background:#030d19bd;backdrop-filter:blur(5px)}
   dialog[open] {position:static;border:0;margin:0;max-height:none}
   .label {width:60mm;padding:0}
   .label img {width:38mm}
+}
+
+.organisation {padding-bottom:14px;overflow-wrap:anywhere}
+.organisation label {display:flex;align-items:center;gap:12px;font-size:14px}
+.organisation select {margin:0;max-width:460px}
+.invitation {margin-bottom:18px}
+.member-actions {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+@media(max-width:620px){
+  .organisation label {display:block}
+  .organisation select {margin-top:5px;max-width:100%}
+  .member-actions {justify-content:flex-start}
 }

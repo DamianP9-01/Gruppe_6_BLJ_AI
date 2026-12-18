@@ -8,6 +8,8 @@ export const demo = env.VITE_DEMO === 'true' ||
 async function connect(invitation = false) {
   if (!env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_PUBLISHABLE_KEY)
     throw Error('Supabase ist nicht eingerichtet. Bitte die Konfiguration prüfen.')
+  if (new URL(env.VITE_SUPABASE_URL).hostname === 'stjuchszfovtijydqmqk.supabase.co')
+    throw Error('Dieser Branch benötigt ein separates Supabase-Projekt.')
   const {createClient} = await import('@supabase/supabase-js')
   return createClient(env.VITE_SUPABASE_URL,env.VITE_SUPABASE_PUBLISHABLE_KEY,{
     auth: {
@@ -25,7 +27,13 @@ export async function load(): Promise<Snapshot | null> {
   const {data,error} = await sb.auth.getSession()
   if (error) throw Error('Sitzung abgelaufen. Bitte erneut anmelden.')
   if (!data.session) return null
-  const res = await sb.rpc('inventory')
+  const preference = 'material-org-'+data.session.user.id
+  const fromUrl = new URLSearchParams(globalThis.location?.search).get('org')
+  let saved:string|null=null
+  try { saved=globalThis.window?.localStorage?.getItem(preference) ?? null } catch { /* Storage may be disabled. */ }
+  const selected = fromUrl || saved
+  const res = selected && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(selected)
+    ? await sb.rpc('inventory',{selected}) : await sb.rpc('inventory')
   if (res.error) throw Error(res.error.message)
   return res.data.me.is_test ? testLoad(res.data.me) : res.data
 }
@@ -107,11 +115,12 @@ export async function write(me: Profile, action: Action): Promise<Credentials | 
   if (!navigator.onLine) throw Error('Bitte stelle die Internetverbindung wieder her.')
   if (demo || me.is_test) return demoWrite(me,action)
   const sb = await client()
+  const request = {...action,org:('org' in action && action.org) || me.org}
   if ('device' in action) {
-    const {error} = await sb.rpc('book',{request:action})
+    const {error} = await sb.rpc('book',{request})
     if (error) throw Error(error.message)
   } else {
-    const {error,data} = await sb.functions.invoke('admin',{body:action})
+    const {error,data} = await sb.functions.invoke('admin',{body:request})
     if (error || data?.error) {
       const detail = await error?.context?.json?.().catch(() => null)
       throw Error(detail?.error || data?.error || 'Admin-Aktion fehlgeschlagen.')

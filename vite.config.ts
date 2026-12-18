@@ -16,7 +16,12 @@ export default defineConfig(({ mode, command }) => {
   const target = mode === 'landing' ? 'landing' : demo ? 'demo' : 'production'
   const outDir = presentation ? '.cache/material-' + target + '/site' : 'dist'
   const caddy = readFileSync(demo || target === 'landing' ? 'scripts/presentation.Caddyfile' : 'Caddyfile', 'utf8')
-  const policy = caddy.match(/Content-Security-Policy "([^"]+)"/)?.[1]
+  const backend = demo || presentation ? '' : env.VITE_SUPABASE_URL?.replace(/\/$/, '')
+  if (backend && (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(backend) ||
+    backend === 'https://stjuchszfovtijydqmqk.supabase.co')) {
+    throw Error('Für diesen Branch ist ein separates Supabase-Testprojekt erforderlich.')
+  }
+  const policy = caddy.replace('https://supabase.invalid', backend || '').match(/Content-Security-Policy "([^"]+)"/)?.[1]
   if (!policy) throw Error('Content-Security-Policy fehlt im Caddyfile')
   const headers = { 'Content-Security-Policy': policy, 'X-Frame-Options': 'DENY' }
 

@@ -6,16 +6,22 @@ export const kinds = {
 }
 // Existing devices can keep their previous category when edited.
 export const kindLabels = { ...kinds, other: 'Sonstiges' }
-export type Profile = Account & { id: string; name: string; email: string; blocked: boolean }
+export type Profile = Account & { org?: string; member?: boolean; suspended?: boolean; id: string; name: string; email: string; blocked: boolean }
 export type Device = { id: string; name: string; kind: keyof typeof kindLabels; description: string; image: string; active: boolean }
-export type Loan = { id: string; device_id: string; user_id: string; started: string; due: string | null; returned: string | null; checked: string | null; checked_by?: string | null }
+export type Loan = { borrower?: string; id: string; device_id: string; user_id: string; started: string; due: string | null; returned: string | null; checked: string | null; checked_by?: string | null }
 export type Reservation = { id: string; device_id: string; user_id: string; starts: string; ends: string; cancelled_at?: string | null }
 export function canCancel(user: Profile, slot: Reservation) {
   return user.role === 'admin' || (user.role === 'office' && slot.user_id === user.id)
 }
 export type Inventory = { profiles: Profile[]; devices: Device[]; loans: Loan[]; reservations: Reservation[] }
-export type Snapshot = Inventory & { me: Profile }
+export type Organisation = { id:string; name:string; role:Role }
+export type Snapshot = Inventory & { me: Profile; organisations?: Organisation[]; invitations?: Organisation[] }
 export type Action =
+  | { type: 'createOrganisation'; name:string }
+  | { type: 'respond'; org:string; accept:boolean }
+  | { type: 'removeMember' | 'promote'; id:string }
+  | { type: 'suspend'; id:string; blocked:boolean }
+  | { type: 'adminReturn'; device:string; id:string }
   | { type: 'borrow' | 'return'; device: string }
   | { type: 'reserve'; device: string; starts: string; ends: string }
   | { type: 'cancelReservation'; device: string; id: string }
@@ -24,7 +30,7 @@ export type Action =
   | { type: 'check'; id: string }
   | { type: 'block'; id: string; blocked: boolean }
   | { type: 'deleteAccount'; id: string }
-  | { type: 'invite'; name: string; email: string; role: Role | 'developer' }
+  | { type: 'invite'; org?:string; name: string; email: string; role: Role | 'developer' }
   | { type: 'createTest'; role: Role }
 
 export const validId = /^[A-Z0-9][A-Z0-9_-]{0,39}$/

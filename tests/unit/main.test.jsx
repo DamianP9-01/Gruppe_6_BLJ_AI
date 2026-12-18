@@ -32,12 +32,14 @@ const enter = (label, value) => fireEvent.change(screen.getByLabelText(label), {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.stubGlobal('localStorage',{setItem:vi.fn()})
   openInvitation.mockResolvedValue(null)
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
 })
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   history.replaceState({}, '', '/')
 })
 
@@ -56,14 +58,14 @@ test.each([
 })
 
 test('Gerätelink bleibt bis zur erfolgreichen Anmeldung erhalten und bucht nicht automatisch', async () => {
-  start('/?geraet=CAM-001', null)
+  start('/?org=demo&geraet=CAM-001', null)
   await screen.findByRole('heading', { name: 'Anmelden' })
   signIn.mockRejectedValueOnce(new Error('Anmeldung fehlgeschlagen'))
   enter('E-Mail', 'MAX@Demo.Test')
   enter('Passwort', 'Fehlversuch')
   click('Anmelden')
   expect((await screen.findByRole('alert')).textContent).toBe('Anmeldung fehlgeschlagen')
-  expect(location.search).toBe('?geraet=CAM-001')
+  expect(location.search).toBe('?org=demo&geraet=CAM-001')
   click('Verstanden')
   load.mockResolvedValue(session())
   enter('Passwort', 'ZweiterVersuch1')
@@ -71,12 +73,12 @@ test('Gerätelink bleibt bis zur erfolgreichen Anmeldung erhalten und bucht nich
   await screen.findByRole('button', { name: 'Jetzt ausleihen' })
   expect(signIn).toHaveBeenLastCalledWith('max@demo.test', 'ZweiterVersuch1')
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Canon EOS R6')
-  expect(location.search).toBe('?geraet=CAM-001')
+  expect(location.search).toBe('?org=demo&geraet=CAM-001')
   expect(write).not.toHaveBeenCalled()
 })
 
 test('Abmelden entfernt den Gerätelink und die Geräteansicht', async () => {
-  start('/?geraet=CAM-001', session())
+  start('/?org=demo&geraet=CAM-001', session())
   await screen.findByRole('button', { name: 'Jetzt ausleihen' })
   load.mockResolvedValue(null)
   click('Konto und Abmeldung')
@@ -92,7 +94,7 @@ test('Zurücknavigation schliesst Dialoge und liest das aktuelle Gerät aus der 
   await screen.findByRole('navigation')
   click('Konto und Abmeldung')
   expect(screen.getByRole('dialog').open).toBe(true)
-  history.replaceState({}, '', '/?geraet=MIC-003')
+  history.replaceState({}, '', '/?org=demo&geraet=MIC-003')
   fireEvent(window, new PopStateEvent('popstate'))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Shure MV7')
@@ -237,4 +239,60 @@ test('Offene Rückgabe bleibt nach Sitzungsverlust und neuem Login geschlossen',
   fireEvent(window, new Event('storage'))
   await screen.findByText('Lea Meier')
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+function multiSession(){
+  const user=session('admin')
+  user.me.org='a'
+  user.organisations=[
+    {id:'a',name:'Mediamatik',role:'admin'},
+    {id:'b',name:'Informatik',role:'student'},
+    {id:'c',name:'Fotografie',role:'admin'}
+  ]
+  user.me.member=true
+  return user
+}
+
+test('Einladungen sind auf eigene Admin-Organisationen und reguläre Rollen beschränkt',async()=>{
+  const user=multiSession()
+  start('/?seite=admin',user)
+  await screen.findByText('Admin-Dashboard')
+  click(/Konten/)
+  click('Einladen')
+  const dialog=within(screen.getByRole('dialog'))
+  const org=dialog.getByLabelText('Organisation')
+  expect([...org.options].map(o=>o.value)).toEqual(['a','c'])
+  expect([...dialog.getByLabelText('Rolle').options].map(o=>o.value)).toEqual(['student','office'])
+  fireEvent.change(org,{target:{value:'c'}})
+  enter('Vor- und Nachname','Test Person')
+  enter('E-Mail','test@example.test')
+  await act(async()=>click('Einladung senden'))
+  expect(write).toHaveBeenCalledWith(user.me,expect.objectContaining({org:'c',role:'student',type:'invite'}))
+})
+
+test.each(['?geraet=CAM-001','?org=b&geraet=CAM-001','?org=a&org=b&geraet=CAM-001'])('Kein falsches Gerät bei %s',async query=>{
+  start('/'+query,multiSession())
+  await screen.findByRole('heading',{name:/Veraltetes Etikett|kein Zugriff/})
+  expect(screen.queryByText('Jetzt ausleihen')).toBeNull()
+})
+
+test('Einladung ist auch ohne aktive Mitgliedschaft verfügbar',async()=>{
+  const user=session()
+  user.organisations=[]
+  user.invitations=[{id:'b',name:'Informatik',role:'office'}]
+  start('/',user)
+  await screen.findByText('Einladung · Informatik')
+  await act(async()=>click('Annehmen'))
+  expect(write).toHaveBeenCalledWith(user.me,{type:'respond',org:'b',accept:true})
+})
+
+test('Developer kann eine Organisation erstellen',async()=>{
+  const user=multiSession()
+  user.me.is_developer=true
+  start('/?seite=admin',user)
+  await screen.findByText('Admin-Dashboard')
+  click(/Konten/)
+  enter('Neue Organisation','Gestaltung')
+  await act(async()=>click('Organisation erstellen'))
+  expect(write).toHaveBeenCalledWith(user.me,{type:'createOrganisation',name:'Gestaltung'})
 })

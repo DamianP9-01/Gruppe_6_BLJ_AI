@@ -72,6 +72,7 @@ export function App(){
     }
     const update=()=>{setOnline(navigator.onLine);if(ready&&navigator.onLine) void refresh()}
     function storage(event:StorageEvent){
+      if(event.key?.startsWith('material-org-')) return
       // Hide the previous account before the network request, even offline.
       if(!invitation.current && (!event.key || event.key.endsWith('-auth-token') || event.key==='material-demo-v1-login')){
         revision.current++
@@ -97,7 +98,7 @@ export function App(){
   },[])
   if(loading) return <main className="login"><Brand/><p>Laden …</p></main>
   const me=data?.me
-  const identity=me?JSON.stringify([me.id,me.role,me.is_test,me.is_developer]):invitation.current?'invite':'login'
+  const identity=me?JSON.stringify([me.id,me.org,me.role,me.is_test,me.is_developer]):invitation.current?'invite':'login'
   return <SessionView key={identity} data={data} online={online} invitation={invitation.current}
     finish={()=>{invitation.current=null}} refresh={refresh} error={error} setError={setError}/>
 }
@@ -121,13 +122,24 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
   const [account,setAccount]=useState(false)
   const [returning,setReturning]=useState<Device|null>(null)
   const [success,setSuccess]=useState<{text:string;action:Action;credentials?:Credentials}|null>(null)
+  useEffect(()=>{
+    const org=data?.me.org
+    if(!org || !data) return
+    try { window.localStorage?.setItem('material-org-'+data.me.id,org) } catch { /* URL still pins this tab. */ }
+    const url=new URL(location.href)
+    if(!url.searchParams.has('geraet')){
+      url.searchParams.set('org',org)
+      history.replaceState({},'',url)
+    }
+  },[data?.me.org,data?.me.id])
   function close(){
     setAccount(false);setSheet(null);setReturning(null);setSuccess(null);setError('')
   }
   function go(page:string,id=''){
     close()
     const params=new URLSearchParams()
-    if(page==='details') params.set('geraet',id)
+    if(data?.me.org) params.set('org',data.me.org)
+    if(page==='details'){params.set('org',data?.me.org || 'demo');params.set('geraet',id)}
     else if(page!=='start') params.set('seite',page)
     if(id && page!=='details') params.set('id',id)
     history.pushState({},'',params.size?'/?'+params:'/')
@@ -137,14 +149,19 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
     setError(e instanceof Error?e.message:'Aktion fehlgeschlagen. Bitte versuche es erneut.')
   }
   useEffect(()=>{
-    const pop=()=>{close();setView(route())}
+    const pop=()=>{
+      close()
+      const org=new URLSearchParams(location.search).get('org')
+      if(org && org!==data?.me.org && data?.organisations?.some(o=>o.id===org)) location.reload()
+      else setView(route())
+    }
     window.addEventListener('popstate',pop)
     return ()=>window.removeEventListener('popstate',pop)
-  },[])
+  },[data])
   async function authenticate(email?:string,password=''){
     setBusy(true)
     try{
-      if(email===undefined){await signOut();go('start')}
+      if(email===undefined){await signOut();go('start');history.replaceState({},'','/')}
       else if(invitation){
         if(password.length<12||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[0-9]/.test(password))
           throw Error('Verwende mindestens 12 Zeichen mit Gross- und Kleinbuchstaben und einer Zahl.')
@@ -187,7 +204,10 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
   const active=devices.filter(d=>d.active)
   const free=active.filter(d=>availability(data,d,me.id).free)
   const mine=loans.filter(l=>l.user_id===me.id&&!l.returned)
-  const item=devices.find(d=>d.id===view.id)
+  const org=me.org || 'demo'
+  const query=new URLSearchParams(location.search)
+  const validLink=query.getAll('org').length===1 && query.get('org')===org && query.getAll('geraet').length===1
+  const item=validLink && query.get('geraet')===view.id ? devices.find(d=>d.id===view.id) : undefined
   const status=item&&availability(data,item,me.id)
   const open=(id:string)=>go('details',id)
   const loanRows=mine.map(l=>{
@@ -209,11 +229,26 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
         <span className="avatar">{me.name.split(' ').map(s=>s[0]).join('').slice(0,2)}</span>
         <span className="wide"><strong>{me.name}</strong><small>{demo?'Demomodus':roleLabel(me)}</small></span><Icon name="down" size={16}/>
       </button>
-    </div></header>
+    </div>
+    {!!data.organisations?.length&&<div className="wrap organisation">
+      {data.organisations.length===1?<strong>{data.organisations[0].name}</strong>:
+        <label>Organisation<select disabled={disabled} value={me.org} onChange={e=>location.assign('/?org='+e.target.value)}>
+          {data.organisations.map(o=><option key={o.id} value={o.id}>{o.name} · {me.is_developer?'Developer':roleLabel(o)}</option>)}
+        </select></label>}
+    </div>}
+    </header>
     {offline}
     {me.is_test&&<p className="test-banner">{roleLabel(me)} · Nur Beispieldaten in diesem Browser</p>}
     <main className="wrap">
-      {page==='start'&&<>
+      {data.invitations?.map(o=><section className="panel stack invitation" key={o.id}>
+        <h2>Einladung · {o.name}</h2><p>Deine Rolle nach dem Beitritt ist «{roleLabel(o)}».</p>
+        <div className="flex flex-wrap gap-2">
+          <button className="primary" disabled={disabled} onClick={()=>run({type:'respond',org:o.id,accept:true},'Einladung angenommen')}>Annehmen</button>
+          <button className="outline" disabled={disabled} onClick={()=>run({type:'respond',org:o.id,accept:false},'Einladung abgelehnt')}>Ablehnen</button>
+        </div>
+      </section>)}
+      {data.organisations?.length===0&&<p className="panel">Keine aktive Organisation. Bitte wende dich an die Administration.</p>}
+      {page==='start'&&data.organisations?.length!==0&&<>
         <section className="hero"><div><h1>Hallo, {me.name.split(' ')[0]}!</h1>
           <p>Scanne den QR-Code am Gerät, um es auszuleihen oder zurückzugeben.</p>
           <button className="primary" onClick={()=>go('scan')}><Icon name="scan" size={23}/>QR-Code scannen</button></div>
@@ -234,10 +269,10 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
           <button className="link" onClick={()=>go('ausleihen')}>Alle anzeigen <Icon name="arrow" size={17}/></button></div>
           {loanRows[0]||<p>Du hast aktuell keine Geräte ausgeliehen.</p>}</section>
       </>}
-      {page==='scan'&&<Scanner open={open} items={devices}/>}
+      {page==='scan'&&<Scanner org={org} organisations={data.organisations} open={open} items={devices}/>}
       {page==='details'&&<section className="narrow stack">
         <button className="link" onClick={()=>go('start')}><Icon name="back"/>Geräteübersicht</button>
-        {!item||!status?<h1>Gerät nicht gefunden</h1>:<div className="panel detail stack">
+        {!item||!status?<h1>{!query.has('org')?'Veraltetes Etikett. Bitte scanne den neuen QR-Code.':'Gerät nicht gefunden oder kein Zugriff.'}</h1>:<div className="panel detail stack">
           <Picture item={item}/><div><small>{kindLabels[item.kind]} · {item.id}</small><h1>{item.name}</h1></div>
           <p>{item.description}</p>
           {status.mine&&status.loan?<Deadline due={status.loan.due}/>:<>

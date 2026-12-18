@@ -45,7 +45,7 @@ function Editor({item,run,disabled}:Controls & {item:Device}){
 export type Sheet = {kind:'edit'|'label';item:Device}|{kind:'invite'}|{kind:'test'}
 export function AdminSheet({sheet,...props}:Controls & {sheet:Sheet}){
   if(sheet.kind==='edit') return <Editor {...props} item={sheet.item}/>
-  if(sheet.kind==='label') return <Label item={sheet.item}/>
+  if(sheet.kind==='label') return <Label item={sheet.item} org={props.data.me.org || 'demo'} name={props.data.organisations?.find(o=>o.id===props.data.me.org)?.name}/>
   const me=props.data.me
   if(sheet.kind==='test') return me.is_developer ? <form className="stack" onSubmit={e=>{
     const v=field(e)
@@ -59,18 +59,26 @@ export function AdminSheet({sheet,...props}:Controls & {sheet:Sheet}){
   const simulated=demo || me.is_test
   return <form className="stack" onSubmit={e=>{
     const v=field(e)
-    props.run({type:'invite',email:v('email').toLowerCase(),role:v('role') as Role|'developer',name:v('name')},
-      simulated?'Demokonto angelegt. Es wurde keine E-Mail versendet.':'Einladung verschickt')
+    props.run({type:'invite',org:v('org')||undefined,email:v('email').toLowerCase(),role:v('role') as Role|'developer',name:v('name')},
+      simulated?'Demokonto angelegt. Es wurde keine E-Mail versendet.':'Einladung erstellt')
   }}>
+    {props.data.organisations&&<label>Organisation<select name="org" required defaultValue={me.org}>
+      {props.data.organisations.filter(o=>o.role==='admin').map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
+    </select></label>}
     <label>Vor- und Nachname<input name="name" required maxLength={90}/></label>
     <label>E-Mail<input name="email" type="email" required/></label>
-    <label>Rolle<select name="role">{Object.entries(roles).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+    <label>Rolle<select name="role">{Object.entries(roles).filter(([key])=>key!=='admin'||me.is_developer||simulated).map(([k,v])=><option key={k} value={k}>{v}</option>)}
       {me.is_developer&&<option value="developer">Developer</option>}</select></label>
     <button disabled={props.disabled} className="primary">{simulated?'Demokonto anlegen':'Einladung senden'}</button>
   </form>
 }
 
 export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>void}){
+  const [confirmation,setConfirmation]=useState<{action:Action;title:string;detail:string;message:string}|null>(null)
+  const [globalAccounts,setGlobalAccounts]=useState(false)
+  const profiles=data.me.is_developer&&!globalAccounts
+    ? data.profiles.filter(profile=>profile.member||profile.is_developer)
+    : data.profiles
   const [tab,setTab]=useState(0)
   const [deleteId,setDeleteId]=useState<string|null>(null)
   const [deviceToDelete,setDeviceToDelete]=useState<Device|null>(null)
@@ -84,7 +92,7 @@ export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>v
   const tabs=['Bestand','Ausleihen','Kontrollen','Konten']
   return <section className="stack">
     <h1>Admin-Dashboard</h1>
-    <div className="tabs">{tabs.map((t,i)=><button key={t} className={i===tab?'selected':''} onClick={()=>setTab(i)}>{t} <b>{[data.devices,active,pending,data.profiles][i].length}</b></button>)}</div>
+    <div className="tabs">{tabs.map((t,i)=><button key={t} className={i===tab?'selected':''} onClick={()=>setTab(i)}>{t} <b>{[data.devices,active,pending,profiles][i].length}</b></button>)}</div>
     <div className="line flex-wrap"><h2>{['Geräte','Laufende Ausleihen','Offene Rückgabekontrollen','Benutzerkonten'][tab]}</h2>
       {tab===0&&<button className="primary" onClick={()=>show({kind:'edit',item:empty})}><Icon name="plus"/>Gerät erfassen</button>}
       {tab===3&&<div className="flex flex-wrap gap-2">
@@ -92,6 +100,23 @@ export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>v
         <button className="primary" onClick={()=>show({kind:'invite'})}><Icon name="plus"/>Einladen</button>
       </div>}
     </div>
+    {tab===3&&data.me.is_developer&&<form className="panel stack" onSubmit={e=>{
+      const name=field(e)('organisation')
+      if(name) run({type:'createOrganisation',name},'Organisation erstellt')
+      e.currentTarget.reset()
+    }}>
+      <label>Neue Organisation<input required name="organisation" maxLength={90} placeholder="Name der Organisation"/></label>
+      <button className="outline" disabled={disabled}>Organisation erstellen</button>
+      <small>Wähle die Organisation oben aus. Lade Admins über «Einladen» ein oder weise einem Mitglied die Admin-Rolle zu.</small>
+    </form>}
+    {confirmation&&<Modal title={confirmation.title} close={()=>setConfirmation(null)}>
+      <p>{confirmation.detail}</p>
+      <button className="outline" onClick={()=>setConfirmation(null)}>Abbrechen</button>
+      <button className="primary" disabled={disabled} onClick={()=>{
+        run(confirmation.action,confirmation.message)
+        setConfirmation(null)
+      }}>Bestätigen</button>
+    </Modal>}
     {tab===0&&data.devices.map(item=><div className="row" key={item.id}><Picture item={item}/>
       <div className="grow"><h3>{item.name}</h3><small>{item.id}</small></div><Status item={item} data={data}/>
       <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
@@ -117,14 +142,43 @@ export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>v
       {!(tab===1?active:pending).length&&<p className="panel">Keine offenen Einträge.</p>}
       {(tab===1?active:pending).map(l=><div key={l.id} className="row">
         <div className="grow"><h3>{data.devices.find(d=>d.id===l.device_id)?.name} · {l.device_id}</h3>
-          <p>{data.profiles.find(p=>p.id===l.user_id)?.name} · {l.returned?'Zurückgegeben am '+date(l.returned):'Seit '+date(l.started)}</p></div>
-        {tab===1?<Deadline due={l.due}/>:<button disabled={disabled} className="primary" onClick={()=>run({type:'check',id:l.id},'Rückgabe kontrolliert')}><Icon name="check"/>Kontrolle bestätigen</button>}
+          <p>{l.borrower||data.profiles.find(p=>p.id===l.user_id)?.name} · {l.returned?'Zurückgegeben am '+date(l.returned):'Seit '+date(l.started)}</p></div>
+        {tab===1?<><Deadline due={l.due}/>
+          {data.me.org&&<button className="outline" disabled={disabled} onClick={()=>setConfirmation({
+            title:'Rückgabe erfassen?',detail:'Ist '+l.device_id+' mit Zubehör zurück? Die Ausleihe von '+l.borrower+' wird beendet.',
+            action:{type:'adminReturn',device:l.device_id,id:l.id},message:'Rückgabe erfasst'
+          })}>Rückgabe erfassen</button>}</>:<button disabled={disabled} className="primary" onClick={()=>run({type:'check',id:l.id},'Rückgabe kontrolliert')}><Icon name="check"/>Kontrolle bestätigen</button>}
       </div>)}
     </>}
-    {tab===3&&data.profiles.map(p=><div className="row" key={p.id}><div className="grow"><h3>{p.name}</h3><p>{p.email}</p></div><span>{roleLabel(p)}{p.blocked?' · Gesperrt':''}</span>
-      {data.me.id!==p.id&&mayManage(data.me,p)&&<div className="ms-auto flex gap-2">
-        <button className="outline" disabled={disabled} onClick={()=>run({type:'block',id:p.id,blocked:!p.blocked},p.blocked?'Konto entsperrt':'Konto gesperrt')}>{p.blocked?'Entsperren':'Sperren'}</button>
-        <button className="outline danger" disabled={disabled} onClick={()=>setDeleteId(p.id)}>Löschen</button>
+    {tab===3&&data.me.is_developer&&<label className="flex gap-2 items-center">
+      <input type="checkbox" checked={globalAccounts} onChange={e=>setGlobalAccounts(e.target.checked)}/>
+      Alle Konten einschliesslich Testkonten anzeigen
+    </label>}
+    {tab===3&&profiles.map(p=><div className="row" key={p.id}><div className="grow"><h3>{p.name}</h3><p>{p.email}</p></div><span>{data.me.org&&!p.member&&!p.is_developer&&!p.is_test?'Kein Mitglied':roleLabel(p)}{p.suspended?' · Lokal gesperrt':''}{p.blocked?' · Gesperrt':''}</span>
+      {data.me.is_developer&&!p.member&&!p.is_test&&!p.is_developer&&!p.blocked&&
+        <button className="outline" disabled={disabled} onClick={()=>setConfirmation({
+          title:'Als Admin einladen?',detail:p.name+' erhält nach Annahme Admin-Rechte in dieser Organisation.',
+          action:{type:'invite',role:'admin',name:p.name,email:p.email,org:data.me.org},message:'Einladung erstellt'
+        })}>Als Admin einladen</button>}
+      {p.member&&p.id!==data.me.id&&(data.me.is_developer||p.role!=='admin')&&<div className="member-actions">
+        {data.me.is_developer&&p.role!=='admin'&&<button className="outline" disabled={disabled}
+          onClick={()=>setConfirmation({title:'Admin zuweisen?',detail:p.name+' erhält Admin-Rechte in dieser Organisation.',
+            action:{type:'promote',id:p.id},message:'Admin zugewiesen'})}>Zum Admin machen</button>}
+        <button className="outline" disabled={disabled} onClick={()=>p.suspended
+          ?run({type:'suspend',id:p.id,blocked:false},'Mitglied entsperrt')
+          :setConfirmation({title:'Mitglied sperren?',detail:p.name+' verliert hier den Zugriff. Offene Reservationen werden storniert. Ausleihen bleiben offen.',
+            action:{type:'suspend',id:p.id,blocked:true},message:'Mitglied gesperrt'})}>{p.suspended?'Entsperren':'Sperren'}</button>
+        <button className="outline danger" disabled={disabled} onClick={()=>setConfirmation({
+          title:'Mitglied entfernen?',detail:p.name+' verlässt diese Organisation. Offene Reservationen werden storniert. Ausleihen bleiben offen.',
+          action:{type:'removeMember',id:p.id},message:'Mitglied entfernt'
+        })}>Entfernen</button>
+      </div>}
+      {(data.me.is_developer||!data.organisations)&&data.me.id!==p.id&&mayManage(data.me,p)&&<div className="member-actions">
+        <button className="outline" disabled={disabled} onClick={()=>data.me.is_developer&&!p.blocked?setConfirmation({
+          title:'Konto global sperren?',detail:p.name+' verliert überall den Zugriff. Alle offenen Reservationen werden storniert.',
+          action:{type:'block',id:p.id,blocked:true},message:'Konto gesperrt'
+        }):run({type:'block',id:p.id,blocked:!p.blocked},p.blocked?'Konto entsperrt':'Konto gesperrt')}>{data.me.is_developer?'Global ':''}{p.blocked?'Entsperren':'Sperren'}</button>
+        <button className="outline danger" disabled={disabled} onClick={()=>setDeleteId(p.id)}>{data.me.is_developer?'Konto löschen':'Löschen'}</button>
       </div>}</div>)}
     {target&&<Modal title="Konto löschen?" close={cancelDelete}>
       <div><h3>{target.name}</h3><p>{target.email} · {roleLabel(target)}</p></div>

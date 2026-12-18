@@ -49,11 +49,24 @@ export function Modal({title,close,children}:{title:string;close:()=>void;childr
     <div className="stack"><div className="line"><h2>{title}</h2><button className="icon" aria-label="Schliessen" onClick={close}><Icon name="close"/></button></div>{children}</div>
   </dialog>
 }
-export function Scanner({open,items}:{open:(id:string)=>void;items:Device[]}) {
+export function Scanner({open,items,org,organisations}:{org:string;organisations?:{id:string}[];open:(id:string)=>void;items:Device[]}) {
   const video=useRef<HTMLVideoElement>(null)
   const [error,setError]=useState('')
   const [camera,setCamera]=useState('Kamera wird gestartet …')
-  function find(value:string) {
+  function find(value:string,scanned=false) {
+    if(scanned || value.includes('://')){
+      let url:URL
+      try { url=new URL(value) } catch { return setError('Bitte scanne das neue Etikett mit Organisation.') }
+      const target=url.searchParams.get('org')
+      const id=scanId(value,location.origin)
+      if(!target || !id || url.searchParams.getAll('org').length!==1 || url.searchParams.getAll('geraet').length!==1)
+        return setError('Ungültiges oder veraltetes Etikett. Bitte scanne den neuen QR-Code.')
+      if(target!==org){
+        if(!organisations?.some(o=>o.id===target)) return setError('Kein Zugriff auf diese Organisation.')
+        location.assign('/?org='+encodeURIComponent(target)+'&geraet='+encodeURIComponent(id))
+        return
+      }
+    }
     const id=scanId(value,location.origin)
     if (!items.some(d=>d.id===id)) return setError('Gerät nicht gefunden. Prüfe die ID oder scanne ein anderes Etikett.')
     open(id)
@@ -70,7 +83,7 @@ export function Scanner({open,items}:{open:(id:string)=>void;items:Device[]}) {
         if (disposed) return
         const controls=await new BrowserQRCodeReader().decodeFromConstraints(
           {video:{facingMode:{ideal:'environment'}}},element,
-          result=>{if(!disposed && result) findRef.current(result.getText())})
+          result=>{if(!disposed && result) findRef.current(result.getText(),true)})
         stop=()=>controls.stop()
         if(disposed) stop()
         else setCamera('')
@@ -87,11 +100,11 @@ export function Scanner({open,items}:{open:(id:string)=>void;items:Device[]}) {
     {error&&<p role="alert">{error}</p>}<button className="primary">Gerät öffnen <Icon name="arrow"/></button></form>
   </section>
 }
-export function Label({item}:{item:Device}) {
+export function Label({item,org,name}:{item:Device;org:string;name?:string}) {
   const [qr,setQr]=useState('')
-  const url=location.origin+'/?geraet='+encodeURIComponent(item.id)
+  const url=location.origin+'/?org='+encodeURIComponent(org)+'&geraet='+encodeURIComponent(item.id)
   useEffect(()=>{import('qrcode').then(q=>q.default.toDataURL(url,{width:640,margin:4,errorCorrectionLevel:'M'})).then(setQr).catch(()=>setQr('error'))},[url])
   return <><div className="label">{qr==='error'?<p role="alert">QR-Code konnte nicht erstellt werden.</p>:qr&&<img src={qr} alt="QR-Code"/>}
-    <h3>{item.name}</h3><strong>{item.id}</strong></div><a className="link" href={url}>{url}</a>
+    <small>{name}</small><h3>{item.name}</h3><strong>{item.id}</strong></div><a className="link" href={url}>{url}</a>
     <button className="primary" disabled={!qr||qr==='error'} onClick={()=>window.print()}><Icon name="print"/>Etikett drucken</button></>
 }
