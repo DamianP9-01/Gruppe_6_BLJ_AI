@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source "./*.tsx";
 
 :root {
   color-scheme:dark;
@@ -183,6 +184,9 @@ dialog::backdrop {background:#030d19bd;backdrop-filter:blur(5px)}
   .line .primary {padding:10px 12px;font-size:13px}
   .stack {gap:15px}
   .tabs button {min-width:42%;padding-inline:6px}
+}
+@media(max-width:389px){
+  .row .outline {padding-inline:6px;gap:5px}
 }
 @media(max-width:375px){
   .switch button {font-size:10px;padding-inline:5px}
