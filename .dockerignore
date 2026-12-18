@@ -8,3 +8,5 @@ dist
 *.backup
 *.partial
 supabase
+# Shared account types and role checks imported by the frontend.
+!supabase/functions/admin/accounts.ts
