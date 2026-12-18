@@ -14,7 +14,7 @@ Stand 18.12.2026 – Supabase ist verbunden. Alle Migrationen bis einschliesslic
 
 ## Lokal starten
 
-Die [Präsentation](README.md#präsentation) läuft getrennt auf den Railway-Services `material-landing` und `material-demo`. Nur die jeweiligen statischen Builds manuell hochladen. Medien und Links in `landing/content.ts` pflegen. Der Einstieg `/?praesentation=1` setzt nur im Demomodus die lokalen Beispieldaten zurück.
+**Landingpage und Vorführdemo** – Lies zuerst [PRAESENTATION.md](PRAESENTATION.md). Starte die Landingpage mit `npm run dev:landing`, die separate Demo mit `npm run build:demo` und danach `npm run preview:demo`. Die folgenden Schritte zur App-Konfiguration sind dafür überflüssig. Bestehende `.env.local` erhalten. Texte, Medien und Ziele in `landing/content.ts` pflegen. Der Demo-Link auf der lokalen Landingpage öffnet die veröffentlichte Demo und setzt deren Beispieldaten im Browser zurück. GitHub-Push und manuelle Veröffentlichung der beiden Railway-Services sind getrennte Vorgänge.
 
 - Node.js 22.18+ (empfohlen 24 LTS), `npm ci`, dann `npm run dev`. In PowerShell funktioniert auch `npm.cmd`.
 - **Demo:** Nur bei fehlender `.env.local` die `.env.example` kopieren. Mit `VITE_DEMO=true` Gerät `CAM-001` testen und über den Avatar die Rolle wechseln. Alle Tabs desselben Ursprungs teilen den Demostand. `Demo.html` ist eine separate Momentaufnahme.

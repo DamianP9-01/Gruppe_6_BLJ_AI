@@ -2,6 +2,8 @@
 
 Stand vom 17. Dezember 2026 · INP · Testumgebung
 
+Für die separat betriebenen Railway-Services `material-landing` und `material-demo` gilt die [Betriebsanleitung für die Präsentation](PRAESENTATION.md#auf-railway-veröffentlichen). Beide laufen ohne eigene Datenbank.
+
 ## Was läuft?
 
 Die Supabase-Testdatenbank in Zürich enthält fünf Beispielgeräte. Das App-Schema aus `supabase/migrations/20261217000100_material.sql` wurde im SQL Editor in einer Transaktion eingerichtet. Die vorherigen vier Testtabellen liegen im nichtöffentlichen Schema `inp_archive`. Die Geräte wurden mit ihren bisherigen IDs übernommen. Der frühere Testserver vom Branch inp-plattform gehört nicht in die Vite-App.

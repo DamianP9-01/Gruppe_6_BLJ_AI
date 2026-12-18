@@ -6,35 +6,9 @@ Die App verwaltet Geräte im Basislehrjahr Mediamatik. Alle Befehle in dieser An
 
 [Landingpage](https://material-landing-production.up.railway.app/) · [Demo neu starten](https://material-demo-production.up.railway.app/?praesentation=1) · [Produktive App](https://gruppe6bljai-production.up.railway.app/)
 
-Mit `npm run dev:landing` die Seite lokal öffnen. Der Demo-Link führt auch lokal zur veröffentlichten Demo. Für eine isolierte lokale Vorschau der Demo `npm run build:demo` und `npm run preview:demo` ausführen und `http://localhost:4174/?praesentation=1` aufrufen. Der Parameter setzt im Demomodus den Beispielbestand und die Rolle in allen Tabs derselben Domain zurück. Die URL wird danach bereinigt. Normales Neuladen behält Änderungen bei.
+Die [Anleitung für Landingpage und Demo](PRAESENTATION.md) führt vom frischen Klon über die Medienpflege und Abnahme bis zur manuellen Veröffentlichung auf Railway. Beide Seiten laufen ohne Supabase-Einrichtung und ohne Änderungen an `.env.local`.
 
-Texte, URLs und Medien in [landing/content.ts](landing/content.ts) pflegen. Öffentliche Dateien unter `landing/public/medien/` ablegen. Beispiel für die beiden Felder im bestehenden Objekt:
-
-```ts
-video: {
-  file: '/medien/materialausleihe.mp4',
-  poster: '/medien/kamera.webp',
-  title: 'Vom Regal zum Dreh.',
-  description: 'So leihst du die Kamera mit deinem Smartphone aus.'
-},
-materials: [
-  { title: 'Flyer', image: '/medien/flyer.webp', pdf: '/medien/flyer.pdf' },
-  { title: 'Plakat', image: '/medien/plakat.webp', text: 'Scannen. Ausleihen. Loslegen.' }
-]
-```
-
-Ohne Videodatei oder Materialeinträge bleiben diese Bereiche verborgen. Alle Dateien im öffentlichen Ordner werden mitveröffentlicht. Für die endgültigen Domains `app` und `demo` anpassen, bei der Demo `/?praesentation=1` beibehalten. Der QR-Code folgt dem Demo-Link automatisch. Die produktive Domain separat gemäss Schritt 5 umstellen.
-
-Die zwei zusätzlichen Railway-Services in `romantic-spontaneity` / `production` verwenden Port 3000 und manuelle Deployments. Im verknüpften Projekt jeweils nur den passenden frisch gebauten Ordner hochladen. Die App hat weiterhin ihr eigenes GitHub-Deployment.
-
-```powershell
-npm.cmd run build:demo
-if ($LASTEXITCODE -eq 0) { railway.cmd up .cache/material-demo --path-as-root --no-gitignore --service material-demo }
-npm.cmd run build:landing
-if ($LASTEXITCODE -eq 0) { railway.cmd up .cache/material-landing --path-as-root --no-gitignore --service material-landing }
-```
-
-Zum Abschalten `demo` auf `''` setzen, die Landingpage neu veröffentlichen und dann nur das aktive Deployment von `material-demo` in Railway stoppen. Bereits im Browser gespeicherte Offline-Kopien bleiben lokal nutzbar.
+Nach `npm ci` die Landingpage mit `npm run dev:landing` starten. Ihr Demo-Button und QR-Code führen auch lokal zur veröffentlichten Demo. Für einen eigenen lokalen Demostand in einem zweiten Terminal `npm run build:demo` und danach `npm run preview:demo` ausführen. [Lokale Demo neu starten](http://localhost:4174/?praesentation=1) setzt die Beispieldaten dieses Browserprofils auf Port 4174 zurück.
 
 ## Sofort ausprobieren
 
