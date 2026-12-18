@@ -2,6 +2,12 @@
 
 Der Branch `codex/organisationen` basiert auf `origin/main` bei `47beeda`. Er braucht ein separates Supabase-Projekt. Die Produktionsadresse ist in diesem Branch für App und Admin-Funktion gesperrt. Keine Migration aus diesem Branch auf Produktion anwenden und nicht auf `main` veröffentlichen.
 
+## Lokal ohne Passwort testen
+
+Im Arbeitsverzeichnis des Feature-Branches `npm run dev:organisationen` starten und [die lokale Testversion](http://127.0.0.1:5176/) öffnen. Der Server verwendet die PostgreSQL-Migrationen mit Beispieldaten im Arbeitsspeicher. Anmeldung und Mailversand sind simuliert. Beide Supabase-Projekte bleiben unberührt. Beim Neustart des Servers beginnt der Test wieder mit den Beispieldaten.
+
+Oben das Konto wechseln. Anika ist in Mediamatik Admin und in Informatik Lernende. Beide Organisationen haben eine eigene Kamera mit der ID `CAM-001`. Neu eingeladene Personen erscheinen in der Kontoauswahl. Zum Annehmen oder Ablehnen einfach das Konto wechseln. Bitte nur erfundene Adressen verwenden.
+
 ## Stand des Testprojekts am 18.12.2026
 
 [ausleihtool-organisationen](https://supabase.com/dashboard/project/elqypmufcmpcjtubzrgf) liegt in der separaten Supabase-Organisation «Test-Organistaions» in der Region `eu-central-2`. Alle sieben Migrationen und die Admin-Funktion Version 9 sind aktiv. Das lokale Arbeitsverzeichnis dieses Branches enthält die passende, von Git ignorierte `.env.local`. Start mit `npm run dev:production` auf http://localhost:5173.

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev:organisationen": "node scripts/local-organisations.mjs",
     "dev:production": "vite --mode live --port 5173 --strictPort",
     "build:production": "tsc --noEmit && vite build --mode live && node scripts/service-worker.mjs",
     "dev:demo": "vite --mode demo --port 5175 --strictPort",
