@@ -1,0 +1,240 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { load, openInvitation, signIn, signOut, write } from '../../src/api'
+import { sample } from '../../src/demo'
+import { App } from '../../src/main'
+
+vi.mock('../../src/api', () => ({
+  demo: false, load: vi.fn(), openInvitation: vi.fn(), signIn: vi.fn(), signOut: vi.fn(), write: vi.fn()
+}))
+
+const setPassword = vi.fn()
+const isCurrent = vi.fn()
+function startInvite() {
+  isCurrent.mockResolvedValue(true)
+  openInvitation.mockResolvedValue({ email: 'max@demo.test', save: setPassword, isCurrent })
+  start('/?einladung=1#type=invite&access_token=example&refresh_token=example', session())
+}
+
+function session(role = 'student') {
+  const data = sample()
+  return { ...data, me: data.profiles.find(profile => profile.role === role) }
+}
+
+function start(url, user) {
+  history.replaceState({}, '', url)
+  load.mockResolvedValue(user)
+  render(<App/>)
+}
+
+const click = name => fireEvent.click(screen.getByRole('button', { name }))
+const enter = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  openInvitation.mockResolvedValue(null)
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  history.replaceState({}, '', '/')
+})
+
+test.each([
+  ['student', 'admin', 'Hallo, Max!', false, false],
+  ['student', 'reservationen', 'Hallo, Max!', false, false],
+  ['office', 'admin', 'Hallo, Lea!', true, false],
+  ['office', 'reservationen', 'Reservationen', true, false],
+  ['admin', 'admin', 'Admin-Dashboard', true, true]
+])('%s öffnet den Direktlink zu %s', async (role, path, title, reserve, admin) => {
+  start('/?seite=' + path, session(role))
+  await screen.findByRole('heading', { name: title, level: 1 })
+  const nav = within(screen.getByRole('navigation'))
+  expect(!!nav.queryByRole('button', { name: /Reservationen|Planen/ })).toBe(reserve)
+  expect(!!nav.queryByRole('button', { name: /Admin/ })).toBe(admin)
+})
+
+test('Gerätelink bleibt bis zur erfolgreichen Anmeldung erhalten und bucht nicht automatisch', async () => {
+  start('/?geraet=CAM-001', null)
+  await screen.findByRole('heading', { name: 'Anmelden' })
+  signIn.mockRejectedValueOnce(new Error('Anmeldung fehlgeschlagen'))
+  enter('E-Mail', 'MAX@Demo.Test')
+  enter('Passwort', 'Fehlversuch')
+  click('Anmelden')
+  expect((await screen.findByRole('alert')).textContent).toBe('Anmeldung fehlgeschlagen')
+  expect(location.search).toBe('?geraet=CAM-001')
+  click('Verstanden')
+  load.mockResolvedValue(session())
+  enter('Passwort', 'ZweiterVersuch1')
+  click('Anmelden')
+  await screen.findByRole('button', { name: 'Jetzt ausleihen' })
+  expect(signIn).toHaveBeenLastCalledWith('max@demo.test', 'ZweiterVersuch1')
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Canon EOS R6')
+  expect(location.search).toBe('?geraet=CAM-001')
+  expect(write).not.toHaveBeenCalled()
+})
+
+test('Abmelden entfernt den Gerätelink und die Geräteansicht', async () => {
+  start('/?geraet=CAM-001', session())
+  await screen.findByRole('button', { name: 'Jetzt ausleihen' })
+  load.mockResolvedValue(null)
+  click('Konto und Abmeldung')
+  click('Abmelden')
+  await screen.findByRole('heading', { name: 'Anmelden' })
+  expect(signOut).toHaveBeenCalledTimes(1)
+  expect(location.search).toBe('')
+  expect(screen.queryByText('Canon EOS R6')).toBeNull()
+})
+
+test('Zurücknavigation schliesst Dialoge und liest das aktuelle Gerät aus der URL', async () => {
+  start('/', session())
+  await screen.findByRole('navigation')
+  click('Konto und Abmeldung')
+  expect(screen.getByRole('dialog').open).toBe(true)
+  history.replaceState({}, '', '/?geraet=MIC-003')
+  fireEvent(window, new PopStateEvent('popstate'))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Shure MV7')
+})
+
+test('Abgelaufene Sitzung entfernt das Dashboard auch bei verspäteter Admin-Antwort', async () => {
+  start('/?seite=admin', session('admin'))
+  await screen.findByRole('heading', { name: 'Admin-Dashboard' })
+  const pending = Promise.withResolvers()
+  load.mockReturnValueOnce(pending.promise).mockRejectedValueOnce(new Error('Sitzung abgelaufen'))
+  fireEvent(window, new Event('focus'))
+  fireEvent(window, new Event('storage'))
+  expect((await screen.findByRole('alert')).textContent).toBe('Sitzung abgelaufen')
+  await act(async () => pending.resolve(session('admin')))
+  expect(screen.queryByText('Admin-Dashboard')).toBeNull()
+  expect(screen.queryByRole('navigation')).toBeNull()
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Anmelden')
+})
+
+test.each(['/?einladung=1', '/#type=invite', '/?einladung=1#error=expired'])('URL-Hinweis %s genügt auch mit Sitzung nicht', async url => {
+  start(url, session())
+  expect((await screen.findByRole('alert')).textContent).toMatch(/Einladung abgelaufen/)
+  expect(screen.queryByText('Passwort speichern')).toBeNull()
+  expect(screen.getByText('Hallo, Max!')).toBeTruthy()
+  expect(setPassword).not.toHaveBeenCalled()
+})
+
+test('Einladung ohne gültige Sitzung führt zur Anmeldung', async () => {
+  start('/?einladung=1', null)
+  expect((await screen.findByRole('alert')).textContent).toMatch(/Einladung abgelaufen/)
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Anmelden')
+  expect(screen.queryByText('Passwort speichern')).toBeNull()
+  expect(setPassword).not.toHaveBeenCalled()
+})
+
+test.each(['Kurz1', 'keingrossbuchstabe1', 'KEINKLEINBUCHSTABE1', 'KeineZiffern'])(
+  'Einladung weist ein schwaches Passwort ab (%s)', async password => {
+    startInvite()
+    await screen.findByRole('heading', { name: 'Passwort festlegen' })
+    enter('Passwort', password)
+    click('Passwort speichern')
+    expect((await screen.findByRole('alert')).textContent).toMatch(/mindestens 12 Zeichen/)
+    expect(setPassword).not.toHaveBeenCalled()
+    expect(location.hash).toBe('')
+  }
+)
+
+test('Bestätigte Einladung zeigt die Adresse und führt nach dem Speichern zur Startseite', async () => {
+  startInvite()
+  await screen.findByRole('heading', { name: 'Passwort festlegen' })
+  expect(screen.getByText('max@demo.test')).toBeTruthy()
+  expect(location.hash).toBe('')
+  expect(load).not.toHaveBeenCalled()
+  enter('Passwort', 'NeuesPasswort1')
+  click('Passwort speichern')
+  await screen.findByRole('heading', { name: 'Hallo, Max!' })
+  expect(setPassword).toHaveBeenCalledWith('NeuesPasswort1')
+  expect(signIn).not.toHaveBeenCalled()
+  expect(location.href).toBe(location.origin + '/')
+})
+
+test('Abgelehntes Passwort lässt die Einladung für einen neuen Versuch offen', async () => {
+  setPassword.mockRejectedValueOnce(new Error('Passwort nicht gespeichert'))
+  startInvite()
+  await screen.findByRole('heading', { name: 'Passwort festlegen' })
+  enter('Passwort', 'ErsterVersuch1')
+  click('Passwort speichern')
+  expect((await screen.findByRole('alert')).textContent).toBe('Passwort nicht gespeichert')
+  click('Verstanden')
+  expect(location.search).toBe('')
+  expect(screen.queryByRole('navigation')).toBeNull()
+  enter('Passwort', 'ZweiterVersuch2')
+  click('Passwort speichern')
+  await screen.findByRole('heading', { name: 'Hallo, Max!' })
+  expect(setPassword.mock.calls).toEqual([['ErsterVersuch1'], ['ZweiterVersuch2']])
+  expect(signIn).not.toHaveBeenCalled()
+  expect(location.search).toBe('')
+})
+
+test('Sitzungswechsel bricht eine offene Passwortvergabe ab', async () => {
+  startInvite()
+  await screen.findByRole('heading', { name: 'Passwort festlegen' })
+  enter('Passwort', 'NichtSpeichern1')
+  isCurrent.mockResolvedValue(false)
+  load.mockResolvedValue(session('office'))
+  fireEvent(window, new Event('storage'))
+  await screen.findByText('Hallo, Lea!')
+  expect(screen.queryByText('Passwort speichern')).toBeNull()
+  expect(setPassword).not.toHaveBeenCalled()
+})
+
+test('Nach gespeicherter Passwortänderung ohne automatische Anmeldung schliesst das Formular', async () => {
+  startInvite()
+  await screen.findByText('Passwort festlegen')
+  setPassword.mockImplementationOnce(async () => {
+    isCurrent.mockResolvedValue(false)
+    throw Error('Passwort gespeichert. Bitte melde dich mit dem neuen Passwort an.')
+  })
+  load.mockResolvedValue(null)
+  enter('Passwort', 'Testeingabe123')
+  click('Passwort speichern')
+  expect((await screen.findByRole('alert')).textContent).toMatch(/Passwort gespeichert/)
+  expect(screen.queryByText('Passwort speichern')).toBeNull()
+})
+
+test.each([true,false])('Speicherwechsel blendet den Bestand sofort aus, online %s', async online => {
+  start('/?seite=ausleihen', session())
+  await screen.findByText('Zurückgeben')
+  click('Zurückgeben')
+  vi.spyOn(navigator,'onLine','get').mockReturnValue(online)
+  load.mockReturnValue(new Promise(() => {}))
+  fireEvent(window, new StorageEvent('storage', { key: 'sb-test-auth-token' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByText('MacBook Pro 14″')).toBeNull()
+})
+
+test.each(['Bearbeiten', 'QR-Code'])('%s wird bei Wechsel zum Test-Admin verworfen', async action => {
+  const admin = session('admin')
+  admin.devices[0].name = 'Internes Gerät'
+  start('/?seite=admin', admin)
+  const device = await screen.findByText('Internes Gerät')
+  fireEvent.click(within(device.closest('.row')).getByRole('button', { name: action }))
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  const next = session('admin')
+  next.me = { ...next.me, id: 'test', is_test: true }
+  load.mockResolvedValue(next)
+  fireEvent(window, new Event('storage'))
+  await screen.findByText(/Nur Beispieldaten/)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByText('Internes Gerät')).toBeNull()
+})
+
+test('Offene Rückgabe bleibt nach Sitzungsverlust und neuem Login geschlossen', async () => {
+  start('/?seite=ausleihen', session())
+  await screen.findByText('Zurückgeben')
+  click('Zurückgeben')
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  load.mockResolvedValue(null)
+  fireEvent(window, new Event('storage'))
+  await screen.findByText('Anmelden', {selector:'h1'})
+  load.mockResolvedValue(session('office'))
+  fireEvent(window, new Event('storage'))
+  await screen.findByText('Lea Meier')
+  expect(screen.queryByRole('dialog')).toBeNull()
+})

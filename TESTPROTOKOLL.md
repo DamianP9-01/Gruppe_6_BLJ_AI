@@ -2,6 +2,10 @@
 
 **Stand 17. Dezember 2026.** Dieses Protokoll trennt Datenbank- und Containertests von der noch ausstehenden Abnahme mit echten Endgeräten. Alle Tests verwenden fiktive Daten. Keine Passwörter oder Backups im Repository speichern.
 
+## Sicherheitskorrekturen am 18. Dezember 2026
+
+Vor der Korrektur blieb der Geräteeditor nach dem Wechsel zum Test-Admin in einem zweiten Tab offen. Nach der Korrektur verschwanden Dialog und Entwurf. Die Passwortvergabe wurde mit simuliertem Supabase Auth geprüft. Eine echte Einladung bleibt im isolierten Projekt zu testen.
+
 ## Nachweise
 
 | Prüfung | Erwartung | Nachweis und Ergebnis |

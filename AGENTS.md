@@ -22,6 +22,7 @@ Stand 18.12.2026 – Supabase ist verbunden. Alle Migrationen bis einschliesslic
 ## Code und Regeln
 
 - `src/main.tsx` steuert Navigation und Sitzung, `src/ui.tsx` Scanner und Etiketten, `src/manage.tsx` Reservationen und Administration. Geräte-Links wie `/?geraet=CAM-001` müssen die Anmeldung überstehen.
+- Die Passwortvergabe läuft über `openInvitation` in `src/api.ts` mit einer getrennten Supabase-Sitzung. URL-Hinweise allein genügen nie. Bei Kontowechsel alle Dialoge und Entwürfe der alten Sitzung verwerfen. Bei der Abnahme eine echte Einladung im isolierten Projekt prüfen.
 - `src/api.ts` lädt `inventory`, bucht über `book` und sendet Admin-Aktionen an `supabase/functions/admin/index.ts`. Halte `src/model.ts`, `src/demo.ts` und PostgreSQL synchron. Neue Änderungen als eigene Migrationen unter `supabase/migrations/` ablegen.
 - Neue Gerätekategorien in `src/model.ts` unter `kinds` mit passendem Standardbild in `public/devices/<kind>.webp` pflegen. Für `tripod` gilt das ursprüngliche `public/tripod.svg`. Nur `other` ist auf bestehende Geräte beschränkt.
 - Geräte nur über die Admin-Funktion nach Bestätigung von Name und ID löschen. Die Fremdschlüssel von Ausleihen und Reservationen schützen die gesamte Historie. Geräte mit Buchungen nur deaktivieren.
@@ -33,7 +34,7 @@ Stand 18.12.2026 – Supabase ist verbunden. Alle Migrationen bis einschliesslic
 
 ## Tests und Übergabe
 
-- `npm test` führt `tests/*.test.mjs` aus. `npm run build` prüft Typen, erstellt `dist/` und generiert den Service Worker. `npm run preview` dient der manuellen Prüfung.
+- `npm test` und `npm run test:unit` führen die Node-Tests in `tests/*.test.mjs` sowie Vitest in `tests/unit/` aus. Supabase bleibt simuliert. React-Tests verwenden jsdom mit der Zeitzone `Europe/Zurich`. `npm run build` prüft Typen, erstellt `dist/` und generiert den Service Worker. `npm run preview` dient der manuellen Prüfung.
 - Für `npm run test:browser` zuerst mit `VITE_DEMO=true` bauen. Chrome und Port 4173 werden benötigt. Der Test simuliert die Kamera nach jedem Seitenwechsel. [SQL-Zugriffstests](supabase/tests/access.sql) nur in einer isolierten Testdatenbank ausführen.
 - Railway baut `main` automatisch für `romantic-spontaneity` → `production` → `Gruppe_6_BLJ_AI`. Bei Konfigurationsfehlern die drei öffentlichen [Build-Variablen](README.md#4-frontend-verbinden) im Service prüfen und neu bauen. Keine Zugangsdaten, lokalen Umgebungsdateien oder persönlichen Kontodaten einchecken.
 - Die [Admin-Funktion](README.md#3-geschützte-admin-funktion) separat in Supabase deployen. Einladungen führen auch beim Versand aus der lokalen App zur Railway-Website. Bei Domainwechsel die erste HTTPS-Adresse in `APP_ORIGIN`, Auth Site URL und Weiterleitung `/?einladung=1` abgleichen.

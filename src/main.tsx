@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource/inter/latin-400.css'
 import '@fontsource/inter/latin-700.css'
 import './style.css'
-import { demo, load, setPassword, signIn, signOut, write } from './api'
+import { demo, load, openInvitation, signIn, signOut, write, type Invitation } from './api'
 import { demoAccounts, demoPassword } from './demo'
 import { availability, kindLabels, roleLabel, type Action, type Credentials, type Device, type Snapshot } from './model'
 import { Brand, date, Deadline, Icon, Modal, Picture, Scanner, Status, type SymbolName } from './ui'
@@ -14,14 +14,14 @@ function route():Route {
   const query=new URLSearchParams(location.search)
   return {page:query.has('geraet')?'details':query.get('seite')||'start',id:query.get('geraet')||query.get('id')||''}
 }
-function Login({submit,busy,invited}:{submit:(email:string,password:string)=>void;busy:boolean;invited:boolean}) {
+function Login({submit,busy,invited}:{submit:(email:string,password:string)=>void;busy:boolean;invited?:string}) {
   return <form className="login panel stack" onSubmit={e=>{
     e.preventDefault()
     const values=new FormData(e.currentTarget)
     submit(String(values.get('email')??'').trim().toLowerCase(),String(values.get('password')))
   }}>
     <Brand/><h1>{invited?'Passwort festlegen':'Anmelden'}</h1>
-    {!invited&&<label>E-Mail<input name="email" type="email" autoComplete="username" required/></label>}
+    {invited?<p>Konto · <strong>{invited}</strong></p>:<label>E-Mail<input name="email" type="email" autoComplete="username" required/></label>}
     <label>Passwort<input name="password" type="password" required minLength={invited?12:1} autoComplete={invited?'new-password':'current-password'}/></label>
     {invited&&<small>Mindestens 12 Zeichen mit Gross- und Kleinbuchstaben und einer Zahl.</small>}
     <button disabled={busy} className="primary">{invited?'Passwort speichern':'Anmelden'}</button>
@@ -30,20 +30,97 @@ function Login({submit,busy,invited}:{submit:(email:string,password:string)=>voi
   </form>
 }
 
-function App(){
+export function App(){
   const [data,setData]=useState<Snapshot|null>(null)
   const [loading,setLoading]=useState(true)
-  const [busy,setBusy]=useState(false)
   const [online,setOnline]=useState(navigator.onLine)
-  const [invited,setInvited]=useState(()=>!demo && (new URLSearchParams(location.search).has('einladung') || new URLSearchParams(location.hash.slice(1)).get('type')==='invite'))
+  const [error,setError]=useState('')
+  const invitation=useRef<Invitation|null>(null)
+  const revision=useRef(0)
+
+  async function refresh(){
+    const request=++revision.current
+    try {
+      const pending=invitation.current
+      if(pending){
+        if(await pending.isCurrent() || request!==revision.current) return
+        invitation.current=null
+        setError('Sitzung gewechselt. Die Passwortvergabe wurde beendet.')
+      }
+      const current=await load()
+      if(request===revision.current) setData(current)
+    } catch(e) {
+      if(request===revision.current){
+        invitation.current=null
+        setData(null)
+        setError(e instanceof Error?e.message:'Sitzung konnte nicht geladen werden.')
+      }
+    } finally { if(request===revision.current) setLoading(false) }
+  }
+  useEffect(()=>{
+    let ready=false
+    async function start(){
+      const fragment=location.hash.slice(1)
+      const params=new URLSearchParams(fragment)
+      if(!demo && (new URLSearchParams(location.search).has('einladung') || params.get('type')==='invite')){
+        history.replaceState({},'','/')
+        invitation.current=await openInvitation(fragment).catch(()=>null)
+        if(!invitation.current) setError('Einladung abgelaufen oder ungültig. Bitte kontaktiere die Administration.')
+      }
+      ready=true
+      await refresh()
+    }
+    const update=()=>{setOnline(navigator.onLine);if(ready&&navigator.onLine) void refresh()}
+    function storage(event:StorageEvent){
+      // Hide the previous account before the network request, even offline.
+      if(!invitation.current && (!event.key || event.key.endsWith('-auth-token') || event.key==='material-demo-v1-login')){
+        revision.current++
+        setData(null)
+        setError('')
+        setLoading(navigator.onLine)
+      }
+      update()
+    }
+    const timer=setInterval(()=>{if(document.visibilityState==='visible') update()},30000)
+    window.addEventListener('storage',storage)
+    window.addEventListener('online',update)
+    window.addEventListener('offline',update)
+    window.addEventListener('focus',update)
+    void start()
+    return ()=>{
+      clearInterval(timer)
+      window.removeEventListener('storage',storage)
+      window.removeEventListener('online',update)
+      window.removeEventListener('offline',update)
+      window.removeEventListener('focus',update)
+    }
+  },[])
+  if(loading) return <main className="login"><Brand/><p>Laden …</p></main>
+  const me=data?.me
+  const identity=me?JSON.stringify([me.id,me.role,me.is_test,me.is_developer]):invitation.current?'invite':'login'
+  return <SessionView key={identity} data={data} online={online} invitation={invitation.current}
+    finish={()=>{invitation.current=null}} refresh={refresh} error={error} setError={setError}/>
+}
+
+type SessionProps = {
+  data: Snapshot|null
+  online: boolean
+  invitation: Invitation|null
+  finish: ()=>void
+  refresh: ()=>Promise<void>
+  error: string
+  setError: (error:string)=>void
+}
+
+// A change of identity unmounts all dialogs, drafts and pending action results.
+function SessionView({data,online,invitation,finish,refresh,error,setError}:SessionProps){
+  const [busy,setBusy]=useState(false)
   const [view,setView]=useState(route)
   const [onlyFree,setOnlyFree]=useState(false)
   const [sheet,setSheet]=useState<Sheet|null>(null)
   const [account,setAccount]=useState(false)
   const [returning,setReturning]=useState<Device|null>(null)
   const [success,setSuccess]=useState<{text:string;action:Action;credentials?:Credentials}|null>(null)
-  const [error,setError]=useState('')
-  const revision=useRef(0)
   function close(){
     setAccount(false);setSheet(null);setReturning(null);setSuccess(null);setError('')
   }
@@ -59,51 +136,30 @@ function App(){
   function fail(e:unknown) {
     setError(e instanceof Error?e.message:'Aktion fehlgeschlagen. Bitte versuche es erneut.')
   }
-  async function refresh(firstLoad=false){
-    const request=++revision.current
-    try {
-      const current=await load()
-      if (request===revision.current) {
-        setData(current)
-        if(firstLoad && !current && invited) {
-          setInvited(false)
-          setError('Einladung abgelaufen oder ungültig. Bitte kontaktiere die Administration.')
-        }
-      }
-    } catch(e) {
-      if(request===revision.current){setData(null);fail(e)}
-    } finally { if (request===revision.current) setLoading(false) }
-  }
   useEffect(()=>{
     const pop=()=>{close();setView(route())}
-    const update=()=>{setOnline(navigator.onLine);if(navigator.onLine) void refresh()}
-    const timer=setInterval(()=>{if(document.visibilityState==='visible') update()},30000)
     window.addEventListener('popstate',pop)
-    window.addEventListener('storage',update)
-    window.addEventListener('online',update)
-    window.addEventListener('offline',update)
-    window.addEventListener('focus',update)
-    void refresh(true)
-    return ()=>{
-      clearInterval(timer)
-      window.removeEventListener('popstate',pop)
-      window.removeEventListener('storage',update)
-      window.removeEventListener('online',update)
-      window.removeEventListener('offline',update)
-      window.removeEventListener('focus',update)
-    }
+    return ()=>window.removeEventListener('popstate',pop)
   },[])
   async function authenticate(email?:string,password=''){
     setBusy(true)
     try{
-      if(email===undefined){await signOut();setInvited(false);go('start')}
-      else if(invited){
+      if(email===undefined){await signOut();go('start')}
+      else if(invitation){
         if(password.length<12||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[0-9]/.test(password))
           throw Error('Verwende mindestens 12 Zeichen mit Gross- und Kleinbuchstaben und einer Zahl.')
-        await setPassword(password); setInvited(false);go('start')
+        await invitation.save(password)
+        finish()
+        go('start')
       } else { await signIn(email,password);close(); if(account) go('start') }
       await refresh()
-    } catch(e){fail(e)}finally{setBusy(false)}
+    } catch(e){
+      if(invitation && !await invitation.isCurrent().catch(()=>false)){
+        finish()
+        await refresh()
+      }
+      fail(e)
+    }finally{setBusy(false)}
   }
   async function run(action:Action,message:string){
     if(!data||busy) return
@@ -118,9 +174,8 @@ function App(){
   const offline=!online&&<div className="offline" role="status">Offline · Buchungen benötigen eine Internetverbindung.</div>
   const alert=error&&<Modal title="Hinweis" close={()=>setError('')}><p role="alert">{error}</p>
     <button className="primary" onClick={()=>setError('')}>Verstanden</button>
-    {!data&&<button className="outline" onClick={()=>authenticate()}>Abmelden</button>}</Modal>
-  if(loading) return <main className="login"><Brand/><p>Laden …</p></main>
-  if(!data||invited) return <>{offline}<main><Login submit={authenticate} invited={invited} busy={busy||!online}/></main>{alert}</>
+    {!data&&!invitation&&<button className="outline" onClick={()=>authenticate()}>Abmelden</button>}</Modal>
+  if(!data||invitation) return <>{offline}<main><Login submit={authenticate} invited={invitation?.email} busy={busy||!online}/></main>{alert}</>
   const {me,devices,loans}=data
   const admin=me.role==='admin', canReserve=me.role!=='student'
   const disabled=busy||!online
@@ -219,5 +274,8 @@ function App(){
     {alert}
   </>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
-if(import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js')
+const root = document.getElementById('root')
+if (root) {
+  createRoot(root).render(<App/>)
+  if(import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js')
+}

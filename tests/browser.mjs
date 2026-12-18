@@ -129,6 +129,13 @@ try {
     ['admin','Test-Admin',true,true]
   ]){
     await switchTo('Sam Weber · Developer')
+    let editor
+    if (admin) {
+      editor = await context.newPage()
+      await editor.goto(origin+'/?seite=admin')
+      await editor.locator('.row').filter({ hasText: 'CAM-001' }).getByText('Bearbeiten').click()
+      await editor.getByLabel('Beschreibung').fill('Interne Angaben')
+    }
     await click('Admin')
     await page.getByRole('button',{name:/Konten/}).click()
     await click('Testkonto')
@@ -143,6 +150,10 @@ try {
     assert.equal(await page.locator('nav').getByRole('button',{name:'Admin'}).isVisible(),admin)
     assert.equal(await page.locator('nav').getByText('Planen').isVisible(),reserve)
     if(admin){
+      await editor.locator('.test-banner').filter({ hasText: 'Test-Admin' }).waitFor()
+      assert.equal(await editor.getByRole('dialog').count(), 0)
+      assert.equal(await editor.getByLabel('Beschreibung').count(), 0)
+      await editor.close()
       await click('Admin')
       await page.getByRole('button',{name:/Konten/}).click()
       assert.equal(await page.getByText('Testkonto',{exact:true}).count(),0)

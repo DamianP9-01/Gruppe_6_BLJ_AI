@@ -40,6 +40,8 @@ Alle Demokonten haben das Testpasswort `Material2026Demo`. Auch im Demo-Adminber
 3. Unter [URL Configuration](https://supabase.com/docs/guides/auth/redirect-urls) die endgültige App-Adresse als Site URL eintragen, beispielsweise `https://material.schule.ch`. Als erlaubte Weiterleitung `https://material.schule.ch/?einladung=1` hinzufügen. Für lokale Entwicklung zusätzlich `http://localhost:5173/?einladung=1` erlauben. Die Einladungsvorlage muss den von Supabase generierten Bestätigungslink `{{ .ConfirmationURL }}` verwenden. Für echte Empfänger einen eigenen SMTP-Versand konfigurieren und eine Testeinladung prüfen.
 4. Für das Frontend aus dem Projekt die Project URL und den Publishable Key kopieren. Die App benötigt die Data API für das Schema `public`. Das Schema `private` nicht als API-Schema freigeben.
 
+Die App entfernt die Anmeldedaten der Einladung sofort aus der Adresszeile. Sie prüft die zurückgegebene Sitzung getrennt von einer bestehenden Anmeldung. Die Passwortmaske zeigt die bestätigte E-Mail-Adresse. Prüfe sie vor dem Speichern. Bei einem Kontowechsel in einem anderen Tab bricht die Passwortvergabe ab. Wurde der Einladungslink bereits verbraucht, kontaktiere die Administration.
+
 ### 2. Datenbank und erstes Admin-Konto
 
 Eine aktuelle Supabase CLI installieren, oder wie unten mit `npx` ausführen. Platzhalter in den Befehlen ersetzen. Migration vor dem ersten Login einspielen.
@@ -137,6 +139,14 @@ npm.cmd run build
 npm.cmd run preview
 ```
 
+`npm test` und `npm run test:unit` führen nach `npm ci` alle Unit- und Komponententests aus. Du brauchst dafür weder Chrome noch ein Supabase-Projekt. Der GitHub-Workflow «App und Betrieb» führt sie vor dem Build aus.
+
+| Teilbereich | Einzelner Testlauf | Was geprüft wird |
+| --- | --- | --- |
+| [API](tests/unit/api.test.js) | `npx vitest run tests/unit/api.test.js` | Anmeldung, Sitzungen, Passwortvergabe, Abruf und Buchungen mit simuliertem Supabase-Client |
+| [Einladung](tests/unit/invitation.test.js) | `npx vitest run tests/unit/invitation.test.js` | Passwortänderung mit dem installierten Supabase-Client und simulierten HTTP-Antworten |
+| [Navigation](tests/unit/main.test.jsx) | `npx vitest run tests/unit/main.test.jsx` | Rollen, Gerätelinks, Einladungen und Sitzungswechsel |
+
 Die Node-Tests laufen ohne npm-Installation und prüfen die Demoregeln, QR-Eingaben und die Generierung des Offline-Caches. Für den automatischen Browser-Test mit installiertem Chrome einen Build mit `VITE_DEMO=true` erstellen, den Preview-Server auf Port 4173 vorher beenden und `npm.cmd run test:browser` ausführen. Er speist das erzeugte Etikett als Videostream in ZXing ein. Vor der Veröffentlichung wieder mit `VITE_DEMO=false` bauen.
 
 Für einen Datenbanktest `supabase/tests/access.sql` in einem isolierten Testprojekt nach der Migration im SQL Editor ausführen. Die Transaktion wird am Ende zurückgerollt. Zusätzlich folgende Abnahme mit realen Sitzungen durchführen.
@@ -145,6 +155,7 @@ Für einen Datenbanktest `supabase/tests/access.sql` in einem isolierten Testpro
 - Ein Etikett mit der Handykamera öffnen, anmelden, ausleihen und über «Meine Ausleihen» zurückgeben. Wiederholen und diesmal den App-Scanner zur Rückgabe verwenden. Freigabe und beide offenen Kontrollen im Admin-Dashboard prüfen.
 - Als Geschäftsstelle zwei überschneidende Zeiten testen. Vor Beginn als Lernender die Frist prüfen. Nach Beginn die exklusive Ausleihe und das Ausbleiben einer automatischen Rückgabe prüfen.
 - Ein Konto sperren und den Zugriff in dessen schon geöffneter Sitzung prüfen. Mit einem Lernenden keine Admin- oder Reservationsaktionen zulassen. Eine Einladung inklusive Passwortvergabe vollständig durchspielen.
+- Mit einer bestehenden Anmeldung `/?einladung=1` ohne Bestätigungslink aufrufen. Die Passwortmaske muss geschlossen bleiben. Bei einer echten Einladung die angezeigte Adresse prüfen. Für den Abbruchtest im zweiten Tab das Konto wechseln. Anschliessend dürfen weder die Passwortmaske noch Gerätedialoge der vorherigen Person sichtbar sein.
 - Installation, Kamera, Offline-Start und Wiederverbindung auf Android und iOS prüfen.
 
 ## Gestaltung und Code
