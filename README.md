@@ -2,6 +2,18 @@
 
 Die App verwaltet Geräte im Basislehrjahr Mediamatik. Alle Befehle in dieser Anleitung laufen im Stammverzeichnis des Git-Repositories, in dem `package.json` liegt. Die Web-App erwartet die Domainwurzel `/` und eine feste HTTPS-Adresse für die Geräteetiketten. Den aktuellen Projektstand und die nächsten Prüfungen findest du in [AGENTS.md](AGENTS.md).
 
+## Wo ändere ich was?
+
+| Website | Eigener Einstieg | Lokal starten | Build und Veröffentlichung |
+| --- | --- | --- | --- |
+| Produktive App mit Echtdaten | [apps/production](apps/production/) | `npm run dev:production` · 5173 | `npm run build:production` → `dist/` · Railway baut `main` automatisch |
+| Vorführdemo mit Beispielen | [apps/demo](apps/demo/) | `npm run dev:demo` · 5175 | `npm run build:demo` · manuell auf `material-demo` |
+| Landingpage mit Video und Bildern | [apps/landing](apps/landing/) | `npm run dev:landing` · 5174 | `npm run build:landing` · manuell auf `material-landing` |
+
+Alle Befehle im Projektstamm ausführen. **Gemeinsam für App und Demo** sind [src/](src/) mit Oberfläche und Buchungsregeln sowie [public/](public/) mit PWA-Dateien und Gerätebildern. Die Landingpage verwendet daraus nur Logo und Kamerabild. Die produktive Datenbank und Admin-Funktion liegen in [supabase/](supabase/). Für Änderungen am Film genügt [apps/landing/content.ts](apps/landing/content.ts) zusammen mit den Medien im selben Teilprojekt.
+
+Vor einem Push Branch und Änderungsauswahl mit `git status -sb` und `git diff --cached --stat` prüfen. Alle drei Ordner gehören zu **einem** Git-Repository. Auch aus einem Unterordner überträgt `git push` alle ausstehenden Commits des Branches. Ein Push auf `main` kann die produktive App neu bauen. Für die beiden manuellen Dienste die [getrennten Veröffentlichungsbefehle](PRAESENTATION.md#auf-railway-veröffentlichen) verwenden.
+
 ## Präsentation
 
 [Landingpage](https://material-landing-production.up.railway.app/) · [Demo neu starten](https://material-demo-production.up.railway.app/?praesentation=1) · [Produktive App](https://gruppe6bljai-production.up.railway.app/)
@@ -26,7 +38,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Öffne die angezeigte Adresse, normalerweise http://localhost:5173. Die Kopie der Beispielkonfiguration startet mit `VITE_DEMO=true`. Eine vorhandene `.env.local` beibehalten. Falls dort bereits `VITE_DEMO=false` steht, arbeitet die App mit echten Daten. Für einen separaten Demo-Start kannst du `$env:VITE_DEMO='true'` vor `npm.cmd run dev` in einem neuen PowerShell-Fenster setzen. Schliesse das Fenster danach.
+Öffne die angezeigte Adresse, normalerweise http://localhost:5173. Die Kopie der Beispielkonfiguration startet mit `VITE_DEMO=true`. Eine vorhandene `.env.local` beibehalten. Falls dort bereits `VITE_DEMO=false` steht, arbeitet die App mit echten Daten. Für einen separaten Demo-Start unabhängig von der lokalen Konfiguration `npm.cmd run dev:demo` verwenden.
 
 | Konto | Rolle | E-Mail |
 | --- | --- | --- |

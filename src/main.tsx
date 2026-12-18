@@ -4,7 +4,7 @@ import '@fontsource/inter/latin-400.css'
 import '@fontsource/inter/latin-700.css'
 import './style.css'
 import { demo, load, openInvitation, signIn, signOut, write, type Invitation } from './api'
-import { demoAccounts, demoPassword, restartDemo } from './demo'
+import { demoAccounts, demoPassword } from './demo'
 import { availability, kindLabels, roleLabel, type Action, type Credentials, type Device, type Snapshot } from './model'
 import { Brand, date, Deadline, Icon, Modal, Picture, Scanner, Status, type SymbolName } from './ui'
 import { AdminSheet, Dashboard, Reservations, type Sheet } from './manage'
@@ -274,12 +274,8 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
     {alert}
   </>
 }
-const root = document.getElementById('root')
-if (root) {
-  if (demo && location.search === '?praesentation=1') {
-    restartDemo()
-    history.replaceState(null, '', location.pathname)
-  }
-  createRoot(root).render(<App/>)
-  if(import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js')
+
+export function mountApp() {
+  createRoot(document.getElementById('root')!).render(<App/>)
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js')
 }

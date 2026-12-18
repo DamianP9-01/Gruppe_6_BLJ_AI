@@ -4,7 +4,8 @@
 .env.*
 node_modules
 .cache
-landing
+apps/landing
+apps/demo
 dist
 *.dump
 *.backup

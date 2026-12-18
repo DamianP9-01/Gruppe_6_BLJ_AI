@@ -11,5 +11,5 @@
     "noUnusedLocals": true,
     "types": ["vite/client"]
   },
-  "include": ["src"]
+  "include": ["src", "apps/production", "apps/demo"]
 }

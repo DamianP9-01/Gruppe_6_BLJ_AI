@@ -19,7 +19,7 @@ export const content = {
     ['Reservationen', 'Das Büro kann Geräte für einen bestimmten Zeitraum reservieren. Die App zeigt dir die nächste Rückgabefrist.'],
     ['Verwaltung', 'Admins pflegen den Gerätebestand, erstellen QR-Etiketten und kontrollieren die Rückgaben.']
   ],
-  // Dateien unter landing/public/medien/ ablegen. Leere Einträge bleiben unsichtbar.
+  // Dateien unter apps/landing/public/medien/ ablegen. Leere Einträge bleiben unsichtbar.
   video: {
     file: '/medien/materialausleihe.mp4',
     poster: '/medien/kamera.webp',

@@ -6,7 +6,7 @@ COPY . .
 ARG VITE_DEMO=false
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_PUBLISHABLE_KEY
-RUN test "$VITE_DEMO" = "false" && test -n "$VITE_SUPABASE_URL" && test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" && npm run build
+RUN test "$VITE_DEMO" = "false" && test -n "$VITE_SUPABASE_URL" && test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" && npm run build:production
 
 FROM caddy:2-alpine
 COPY Caddyfile /etc/caddy/Caddyfile

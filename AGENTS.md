@@ -4,6 +4,14 @@
 
 Die Materialausleihe ist eine mobile React-PWA für das Basislehrjahr Mediamatik. Arbeite im Git-Stammverzeichnis mit `package.json` (ursprünglich `KI-Woche/dev`). Prüfe zuerst `git status -sb` und `git log -3 --oneline`. Bewahre lokale Änderungen. [README.md](README.md) enthält Einrichtung und Abnahmetests.
 
+## Vor Änderungen das Ziel bestimmen
+
+- `apps/production/` startet die echte App. `npm run dev:production` und `npm run build:production` verlangen die Supabase-Konfiguration und `VITE_DEMO=false`. Das Dockerfile baut dieses Ziel.
+- `apps/demo/` startet die Vorführdemo samt Präsentationslink. `npm run dev:demo` nutzt Port 5175 ohne Supabase. `src/demo.ts` enthält auch Logik für Testkonten der echten App.
+- `apps/landing/` enthält Startseite, Texte, Film und Kurzanleitung. `npm run dev:landing` nutzt Port 5174.
+- `src/` und `public/` werden von App und Demo geteilt. Änderungen dort für beide prüfen. Die Landingpage importiert Logo und Kamerabild aus `public/`.
+- Ein Git-Branch umfasst alle Ordner. Vor einem Push Zielbranch und Commits prüfen. `main` löst den Produktivbuild aus. Für Präsentationsdienste ausschliesslich den passenden Befehl aus [PRAESENTATION.md](PRAESENTATION.md#auf-railway-veröffentlichen) verwenden. Ein Build allein veröffentlicht nichts.
+
 ## Projektstand und nächste Aufgaben
 
 Stand 18.12.2026 – Supabase ist verbunden. Alle Migrationen bis einschliesslich [delete_unused_devices](supabase/migrations/20261218083526_delete_unused_devices.sql) sowie die Edge Function `admin` Version 7 sind aktiv. Ein bestätigtes Admin-Konto hat die Developer-Rolle. Reguläre Registrierung per Einladung. Keine erneute Ersteinrichtung durchführen.
@@ -14,7 +22,7 @@ Stand 18.12.2026 – Supabase ist verbunden. Alle Migrationen bis einschliesslic
 
 ## Lokal starten
 
-**Landingpage und Vorführdemo** – Lies zuerst [PRAESENTATION.md](PRAESENTATION.md). Starte die Landingpage mit `npm run dev:landing`, die separate Demo mit `npm run build:demo` und danach `npm run preview:demo`. Die folgenden Schritte zur App-Konfiguration sind dafür überflüssig. Bestehende `.env.local` erhalten. Texte, Medien und Ziele in `landing/content.ts` pflegen. Der Demo-Link auf der lokalen Landingpage öffnet die veröffentlichte Demo und setzt deren Beispieldaten im Browser zurück. GitHub-Push und manuelle Veröffentlichung der beiden Railway-Services sind getrennte Vorgänge.
+**Landingpage und Vorführdemo** – Lies zuerst [PRAESENTATION.md](PRAESENTATION.md). Starte die Landingpage mit `npm run dev:landing`, die separate Demo mit `npm run build:demo` und danach `npm run preview:demo`. Die folgenden Schritte zur App-Konfiguration sind dafür überflüssig. Bestehende `.env.local` erhalten. Texte, Medien und Ziele in `apps/landing/content.ts` pflegen. Der Demo-Link auf der lokalen Landingpage öffnet die veröffentlichte Demo und setzt deren Beispieldaten im Browser zurück. GitHub-Push und manuelle Veröffentlichung der beiden Railway-Services sind getrennte Vorgänge.
 
 - Node.js 22.18+ (empfohlen 24 LTS), `npm ci`, dann `npm run dev`. In PowerShell funktioniert auch `npm.cmd`.
 - **Demo:** Nur bei fehlender `.env.local` die `.env.example` kopieren. Mit `VITE_DEMO=true` Gerät `CAM-001` testen und über den Avatar die Rolle wechseln. Alle Tabs desselben Ursprungs teilen den Demostand. `Demo.html` ist eine separate Momentaufnahme.
