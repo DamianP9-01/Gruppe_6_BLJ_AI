@@ -1,5 +1,5 @@
 import type { Account, Role } from '../supabase/functions/admin/accounts.ts'
-export { roles, roleLabel, mayManage, type Role, type Credentials } from '../supabase/functions/admin/accounts.ts'
+export { archiveDomain, roles, roleLabel, mayManage, type Role, type Credentials } from '../supabase/functions/admin/accounts.ts'
 export const kinds = {
   camera: 'Kamera', lens: 'Objektiv', drone: 'Drohne',
   laptop: 'Laptop', mic: 'Mikrofon', headphones: 'Kopfhörer', tripod: 'Stativ'

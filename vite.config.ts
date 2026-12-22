@@ -18,7 +18,7 @@ export default defineConfig(({ mode, command }) => {
   const caddy = readFileSync(demo || target === 'landing' ? 'scripts/presentation.Caddyfile' : 'Caddyfile', 'utf8')
   const backend = demo || presentation ? '' : env.VITE_SUPABASE_URL?.replace(/\/$/, '')
   if (backend && (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(backend) ||
-    backend === 'https://stjuchszfovtijydqmqk.supabase.co')) {
+    (backend === 'https://stjuchszfovtijydqmqk.supabase.co' && (mode !== 'live' || command !== 'build')))) {
     throw Error('Für diesen Branch ist ein separates Supabase-Testprojekt erforderlich.')
   }
   const policy = caddy.replace('https://supabase.invalid', backend || '').match(/Content-Security-Policy "([^"]+)"/)?.[1]

@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-> **Feature-Branch** · Für `codex/organisationen` gilt [Organisationen in der Materialausleihe](ORGANISATIONEN.md). Testprojekt `elqypmufcmpcjtubzrgf` ist eingerichtet. Import abgeschlossen, nicht erneut ausführen. Nur mit diesem Testprojekt arbeiten. Die folgenden Angaben zur Produktion dokumentieren den bisherigen Stand. Neue QR-Links benötigen eine Organisationskennung. Für die neue Organisationsverwaltung gilt die zusätzliche Migration `20261222183240_organisation_management.sql`. Nur Developer dürfen Organisationen nach Namensbestätigung samt Geräten löschen. Jede Buchungshistorie bleibt geschützt. Mit der Migration `20261222185312_membership_roles.sql` ändern Admins die Rollen Lernende und Geschäftsstelle innerhalb ihrer Organisation. Nur Developer dürfen Admin-Rechte vergeben oder entziehen.
+> **[Organisationen und Rollen](ORGANISATIONEN.md)** · Lokale Entwicklung nur mit Beispieldaten oder dem Testprojekt `elqypmufcmpcjtubzrgf`. Den abgeschlossenen Import nicht wiederholen. Neue QR-Links benötigen eine Organisationskennung. Für die neue Organisationsverwaltung gilt die zusätzliche Migration `20261222183240_organisation_management.sql`. Nur Developer dürfen Organisationen nach Namensbestätigung samt Geräten löschen. Jede Buchungshistorie bleibt geschützt. Mit der Migration `20261222185312_membership_roles.sql` ändern Admins die Rollen Lernende und Geschäftsstelle innerhalb ihrer Organisation. Nur Developer dürfen Admin-Rechte vergeben oder entziehen.
 
 ## Einstieg
 
@@ -16,7 +16,7 @@ Die Materialausleihe ist eine mobile React-PWA für das Basislehrjahr Mediamatik
 
 ## Projektstand und nächste Aufgaben
 
-Stand 18.12.2026 – Supabase ist verbunden. Alle Migrationen bis einschliesslich [delete_unused_devices](supabase/migrations/20261218083526_delete_unused_devices.sql) sowie die Edge Function `admin` Version 7 sind aktiv. Ein bestätigtes Admin-Konto hat die Developer-Rolle. Reguläre Registrierung per Einladung. Keine erneute Ersteinrichtung durchführen.
+Für Organisationen sind alle Migrationen bis [membership_roles](supabase/migrations/20261222185312_membership_roles.sql) und die zugehörige Edge Function `admin` erforderlich. Das Developer-Konto besteht bereits. Registrierung per Einladung. Keine erneute Ersteinrichtung durchführen.
 
 1. **Migrationsstand** – Tabellen, Funktionen, Trigger, Indizes und RLS wurden am 17.12.2026 mit [der Basismigration](supabase/migrations/20261217000100_material.sql) abgeglichen. Die Basis ist als angewendet registriert. Die Migration [delete_unused_accounts](supabase/migrations/20261217151108_delete_unused_accounts.sql) ist aktiv. Vor weiteren Änderungen die Migrationshistorie prüfen.
 2. **Abnahme** mit getrennten regulären Konten in einem isolierten Testprojekt durchführen. Bei gleichzeitiger Ausleihe darf genau eine Buchung gelingen. Einladung, Passwortvergabe, Sperre, Reservation und Rückgabekontrolle prüfen. Die [Testkonten für Vorführungen](README.md#developer-und-testkonten) arbeiten nur mit Beispieldaten im Browser.
@@ -33,7 +33,7 @@ Stand 18.12.2026 – Supabase ist verbunden. Alle Migrationen bis einschliesslic
 
 ## Code und Regeln
 
-- `src/main.tsx` steuert Navigation und Sitzung, `src/ui.tsx` Scanner und Etiketten, `src/manage.tsx` Reservationen und Administration. Geräte-Links wie `/?geraet=CAM-001` müssen die Anmeldung überstehen.
+- `src/main.tsx` steuert Navigation und Sitzung, `src/ui.tsx` Scanner und Etiketten, `src/manage.tsx` Reservationen und Administration. Geräte-Links wie `/?org=UUID&geraet=CAM-001` müssen die Anmeldung überstehen.
 - Die Passwortvergabe läuft über `openInvitation` in `src/api.ts` mit einer getrennten Supabase-Sitzung. URL-Hinweise allein genügen nie. Bei Kontowechsel alle Dialoge und Entwürfe der alten Sitzung verwerfen. Bei der Abnahme eine echte Einladung im isolierten Projekt prüfen.
 - `src/api.ts` lädt `inventory`, bucht über `book` und sendet Admin-Aktionen an `supabase/functions/admin/index.ts`. Halte `src/model.ts`, `src/demo.ts` und PostgreSQL synchron. Neue Änderungen als eigene Migrationen unter `supabase/migrations/` ablegen.
 - Neue Gerätekategorien in `src/model.ts` unter `kinds` mit passendem Standardbild in `public/devices/<kind>.webp` pflegen. Für `tripod` gilt das ursprüngliche `public/tripod.svg`. Nur `other` ist auf bestehende Geräte beschränkt.
@@ -49,5 +49,5 @@ Stand 18.12.2026 – Supabase ist verbunden. Alle Migrationen bis einschliesslic
 - `npm test` und `npm run test:unit` führen die Node-Tests in `tests/*.test.mjs` sowie Vitest in `tests/unit/` aus. Supabase bleibt simuliert. React-Tests verwenden jsdom mit der Zeitzone `Europe/Zurich`. `npm run build` prüft Typen, erstellt `dist/` und generiert den Service Worker. `npm run preview` dient der manuellen Prüfung.
 - Für `npm run test:browser` zuerst mit `VITE_DEMO=true` bauen. Chrome und Port 4173 werden benötigt. Der Test simuliert die Kamera nach jedem Seitenwechsel. [SQL-Zugriffstests](supabase/tests/access.sql) nur in einer isolierten Testdatenbank ausführen.
 - Railway baut `main` automatisch für `romantic-spontaneity` → `production` → `Gruppe_6_BLJ_AI`, `material-demo` und `material-landing`. Nur `Gruppe_6_BLJ_AI` benötigt Supabase. Bei Konfigurationsfehlern der echten App die drei öffentlichen [Build-Variablen](README.md#4-frontend-verbinden) im Service prüfen und neu bauen. Keine Zugangsdaten, lokalen Umgebungsdateien oder persönlichen Kontodaten einchecken.
-- Die [Admin-Funktion](README.md#3-geschützte-admin-funktion) separat in Supabase deployen. Einladungen führen auch beim Versand aus der lokalen App zur Railway-Website. Bei Domainwechsel die erste HTTPS-Adresse in `APP_ORIGIN`, Auth Site URL und Weiterleitung `/?einladung=1` abgleichen.
+- Die [Admin-Funktion](README.md#3-geschützte-admin-funktion) separat in Supabase deployen. Die Produktions-App und der Einladungsversand sind an die Railway-Adresse gebunden. Bei Domainwechsel die erste HTTPS-Adresse in `APP_ORIGIN`, Auth Site URL und Weiterleitung `/?einladung=1` abgleichen.
 - Kurze imperative Commit-Titel verwenden. In PRs Tests, offene Punkte, Migrationen und bei UI-Änderungen mobile Screenshots angeben. Diesen Stand bei relevanten Änderungen aktualisieren.

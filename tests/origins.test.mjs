@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { appOrigin, invitationRedirect } from '../supabase/functions/admin/origins.ts'
+import { appOrigin, canSendInvitations, deploymentAllowed, invitationRedirect } from '../supabase/functions/admin/origins.ts'
 
 const project = 'https://stjuchszfovtijydqmqk.supabase.co'
 const railway = 'https://gruppe6bljai-production.up.railway.app'
@@ -38,4 +38,18 @@ test('Explicit APP_ORIGIN replaces the project defaults', () => {
   assert.equal(appOrigin(project,configured,null),'https://app.example.org')
   assert.equal(appOrigin(project,configured,'https://test.example.org'),'https://test.example.org')
   assert.equal(appOrigin(project,'',local),null)
+})
+
+test('Production requires the exact Railway origin and invitation URL', () => {
+  const redirect=railway+'/?einladung=1'
+  assert.equal(deploymentAllowed(project,railway),true)
+  assert.equal(canSendInvitations(project,redirect,undefined),true)
+  for (const origin of [null,local,railway+'.example.org']) {
+    assert.equal(deploymentAllowed(project,origin),false)
+    assert.equal(canSendInvitations(project,origin+'/?einladung=1','configured'),false)
+  }
+  const testProject='https://elqypmufcmpcjtubzrgf.supabase.co'
+  assert.equal(canSendInvitations(testProject,local,undefined),false)
+  assert.equal(canSendInvitations(testProject,local,'configured'),true)
+  assert.equal(canSendInvitations('https://other.supabase.co',redirect,'configured'),false)
 })

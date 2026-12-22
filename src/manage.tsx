@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { kinds, kindLabels, roles, roleLabel, mayManage, canCancel, type Device, type Profile, type Role, type Action, type Snapshot } from './model'
+import { archiveDomain, kinds, kindLabels, roles, roleLabel, mayManage, canCancel, type Device, type Profile, type Role, type Action, type Snapshot } from './model'
 import { Icon, date, Deadline, defaultImage, Label, Modal, Picture, Status } from './ui'
 import { demo } from './api'
 
@@ -97,7 +97,7 @@ export function Dashboard({data,run,disabled,show,manageOrganisations,members}:C
   const [globalAccounts,setGlobalAccounts]=useState(false)
   const profiles=data.me.is_developer&&!globalAccounts
     ? data.profiles.filter(profile=>profile.member||profile.is_developer)
-    : data.profiles
+    : data.profiles.filter(profile=>!profile.blocked || !profile.email.endsWith(archiveDomain))
   const [tab,setTab]=useState(members?3:0)
   const [deleteId,setDeleteId]=useState<string|null>(null)
   const [deviceToDelete,setDeviceToDelete]=useState<Device|null>(null)

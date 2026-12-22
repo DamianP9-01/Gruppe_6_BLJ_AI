@@ -12,6 +12,8 @@ export function mayManage(actor: Account, target: Account) {
   return actor.role === 'admin' && (!!actor.is_developer || (target.role !== 'admin' && !target.is_developer && !target.is_test))
 }
 
+// A deleted Auth identity can remain as an anonymous reference for booking history.
+export const archiveDomain = '@deleted.invalid'
 export const testDomain = '@demo.example.test'
 export function testAccount(role: Role) {
   if (typeof role !== 'string' || !Object.hasOwn(roles,role)) throw Error('Ungültige Testrolle.')

@@ -52,6 +52,7 @@ async function request(actor,action,failProfile=false){
       async single(){
         if(table==='organisations') return {data:{id:this.id}}
         if(table==='memberships') return {data:this.org==='a'?{role:actor.role,state:'active'}:null}
+        if(this.id==='archived') return {data:{email:'anonymous@deleted.invalid'}}
         if(this.id==='me') return {data:actor}
         return {error:failProfile || this.id!=='generated' || this.is_test!==true}
       }
@@ -158,4 +159,14 @@ test('Edge restricts granting and revoking admin rights to developers',async()=>
     assert.equal(result.response.status,400)
     assert.deepEqual(result.calls,[])
   }
+})
+
+test('Anonymised booking references cannot be reactivated or invited',async()=>{
+  const block=await request(developer,{type:'block',blocked:false,id:'archived'})
+  assert.equal(block.response.status,409)
+  assert.equal((await request(developer,{type:'block',blocked:'false',id:'archived'})).response.status,400)
+  assert.deepEqual(block.calls,[])
+  const invite=await request(developer,{type:'invite',org:'a',role:'office',email:'anonymous@deleted.invalid',name:'Test'})
+  assert.equal(invite.response.status,400)
+  assert.deepEqual(invite.calls,[])
 })

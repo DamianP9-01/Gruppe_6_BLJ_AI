@@ -1,8 +1,8 @@
 # Gruppe_6_BLJ_AI_Projekt – Materialausleihe
 
-> **Feature-Branch** · Für `codex/organisationen` gilt [Organisationen in der Materialausleihe](ORGANISATIONEN.md). Nur mit separatem Testprojekt arbeiten. Die folgenden Angaben zur Produktion dokumentieren den bisherigen Stand. Neue QR-Links benötigen eine Organisationskennung.
+> **[Organisationen und Rollen](ORGANISATIONEN.md)** · Die bisherige Ausleihe gehört zu «Basislehrjahr Mediamatik». Alle Geräte brauchen ein neues QR-Etikett mit Organisation. Für lokale Tests mit Beispieldaten genügt `npm run dev:organisationen`.
 
-Die App verwaltet Geräte im Basislehrjahr Mediamatik. Alle Befehle in dieser Anleitung laufen im Stammverzeichnis des Git-Repositories, in dem `package.json` liegt. Die Web-App erwartet die Domainwurzel `/` und eine feste HTTPS-Adresse für die Geräteetiketten. Den aktuellen Projektstand und die nächsten Prüfungen findest du in [AGENTS.md](AGENTS.md).
+Die App verwaltet Geräte, Ausleihen und Reservationen pro Organisation. Alle Befehle in dieser Anleitung laufen im Stammverzeichnis des Git-Repositories, in dem `package.json` liegt. Die Web-App erwartet die Domainwurzel `/` und eine feste HTTPS-Adresse für die Geräteetiketten. Den aktuellen Projektstand und die nächsten Prüfungen findest du in [AGENTS.md](AGENTS.md).
 
 ## Wo ändere ich was?
 
@@ -75,13 +75,13 @@ npx.cmd supabase link --project-ref PROJEKTREFERENZ
 npx.cmd supabase db push
 ```
 
-Alternativ die Dateien aus `supabase/migrations/` in aufsteigender Reihenfolge genau einmal im SQL Editor eines leeren Projekts ausführen. Die Basismigration erstellt die Tabellen, einen Profil-Trigger sowie die [RLS-Regeln](https://supabase.com/docs/guides/database/postgres/row-level-security). Neue Profile beginnen als Lernende. Die Rolle wird nicht aus änderbaren Auth-Metadaten übernommen.
+Alternativ die Dateien aus `supabase/migrations/` in aufsteigender Reihenfolge genau einmal im SQL Editor eines leeren Projekts ausführen. Die Basismigration erstellt die Tabellen, einen Profil-Trigger sowie die [RLS-Regeln](https://supabase.com/docs/guides/database/postgres/row-level-security). Neue Profile erhalten erst nach Annahme der Einladung Zugriff auf die Organisation. Die Rolle wird nicht aus änderbaren Auth-Metadaten übernommen.
 
 Unter Authentication → Users das erste Konto mit der eigenen E-Mail und einem eindeutigen starken Passwort anlegen und die Adresse bestätigen. Die UUID aus der Benutzerliste kopieren. Im SQL Editor den Platzhalter ersetzen und prüfen, dass genau eine Zeile mit der erwarteten E-Mail zurückkommt.
 
 ```sql
 update public.profiles
-set name = 'Vorname Nachname', role = 'admin'
+set name = 'Vorname Nachname', role = 'admin', is_developer = true
 where id = 'UUID-AUS-AUTH'::uuid
 returning id, email, role;
 ```
@@ -93,15 +93,13 @@ npx.cmd supabase secrets set APP_ORIGIN=https://material.schule.ch
 npx.cmd supabase functions deploy admin
 ```
 
-`APP_ORIGIN` ersetzt die Vorgaben in [origins.ts](supabase/functions/admin/origins.ts). Eine oder mehrere exakte App-Adressen mit Protokoll und ohne Pfad durch Kommas trennen. Ohne diese Variable erlaubt die Funktion `http://localhost:5173` und nur im Gruppenprojekt zusätzlich die Railway-Adresse aus Schritt 5.
-
-Einladungen im Gruppenprojekt führen auch beim Versand aus der lokalen App zu `https://gruppe6bljai-production.up.railway.app/?einladung=1`. Bei gesetztem `APP_ORIGIN` gilt die erste öffentliche HTTPS-Adresse als Ziel. Fehlt sie, stoppt der Versand im Gruppenprojekt. Bei einem Domainwechsel auch die Site URL und die erlaubte Weiterleitung mit `/?einladung=1` in Supabase Auth aktualisieren. Änderungen an der Funktion separat in Supabase deployen.
+In Produktion sind die App und die Admin-Funktion auf `https://gruppe6bljai-production.up.railway.app` beschränkt. Die Einladung führt zu `/?einladung=1`. Für eine neue Domain die Freigaben in `src/api.ts` und `supabase/functions/admin/origins.ts`, die Auth-Weiterleitung, die Site URL und ggf. `APP_ORIGIN` anpassen. Nur das separate Testprojekt darf mit konfiguriertem Test-Mailserver Testeinladungen versenden.
 
 Die Gateway-Prüfung `verify_jwt` ist für diese Funktion deaktiviert. Die Funktion prüft selbst bei jeder Aktion das Bearer-Token über Auth, lädt die aktuelle Rolle und prüft die Sperre. Die [serverseitigen Schlüssel](https://supabase.com/docs/guides/functions/secrets) kommen aus der Laufzeit der Edge Function. Secret Keys und Service-Role-Schlüssel dürfen nie im Frontend, in `VITE_`-Variablen oder im Repository stehen.
 
 ### 4. Frontend verbinden
 
-In `.env.local` die folgenden Werte einsetzen und den Vite-Prozess neu starten.
+Für die lokale Entwicklung in `.env.local` die folgenden Werte des Testprojekts einsetzen und den Vite-Prozess neu starten.
 
 ```dotenv
 VITE_DEMO=false
@@ -109,13 +107,13 @@ VITE_SUPABASE_URL=https://PROJEKTREFERENZ.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_HIER_ERSETZEN
 ```
 
-Als Admin einloggen, im Bestand Geräte erfassen und unter «Konten» die Benutzer einladen. Neue Geräte benötigen eine eindeutige, unveränderliche ID aus maximal 40 Zeichen (A–Z, Ziffern, Bindestrich, Unterstrich, Beginn mit Buchstabe oder Ziffer). Inaktive Geräte bleiben für bereits laufende Rückgaben erreichbar.
+Als Admin einloggen, im Bestand Geräte erfassen und unter «Konten» die Benutzer einladen. Neue Geräte benötigen pro Organisation eine eindeutige, unveränderliche ID aus maximal 40 Zeichen (A–Z, Ziffern, Bindestrich, Unterstrich, Beginn mit Buchstabe oder Ziffer). Inaktive Geräte bleiben für bereits laufende Rückgaben erreichbar.
 
 Beim Erfassen stehen Kamera, Objektiv, Drohne, Laptop, Mikrofon, Kopfhörer und Stativ zur Auswahl. Neben der Kategorie siehst du das [Standardbild](public/devices/). Für «Stativ» verwendet die App die [ursprüngliche Illustration](public/tripod.svg). Das Standardbild erscheint, wenn die Bild-URL leer ist oder das Bild nicht geladen werden kann. Die aktuelle Sicherheitsrichtlinie erlaubt für eigene HTTPS-Bildadressen nur die Domain der App. Bereits erfasste Geräte der Kategorie «Sonstiges» behalten ihre Zuordnung, bis du eine neue Kategorie auswählst.
 
 **Gerät löschen oder deaktivieren** – Unter «Admin → Bestand» beim Gerät «Löschen» wählen, Name und Geräte-ID prüfen und mit «Endgültig löschen» bestätigen. Das geht auch bei inaktiven Geräten. Sobald es eine Ausleihe oder Reservation gab, bleibt das Gerät mit seiner Historie erhalten. Um es aus der Geräteübersicht zu nehmen, unter «Bearbeiten» das Häkchen bei «Zur Ausleihe freigegeben» entfernen und speichern. Die Löschfunktion benötigt die Migration `delete_unused_devices` und die aktualisierte Admin-Funktion.
 
-**Fehlerhafte Einladung korrigieren** – Unter «Admin → Konten» beim betroffenen Konto «Löschen» wählen, Name und E-Mail prüfen und mit «Endgültig löschen» bestätigen. Danach die Person mit den richtigen Angaben neu einladen. Das Löschen entfernt den Auth-Zugang samt Profil und macht offene Einladungslinks ungültig. Das eigene Konto ist geschützt. Konten mit Ausleihen, Reservationen oder Rückgabekontrollen bleiben auch nach Abschluss der Buchung erhalten. Bei Bedarf «Sperren» verwenden.
+**Fehlerhafte Einladung korrigieren** – Als Developer unter «Admin → Konten → Alle Konten» beim betroffenen Konto «Löschen» wählen, Name und E-Mail prüfen und mit «Endgültig löschen» bestätigen. Danach die Person mit den richtigen Angaben neu einladen. Das Löschen entfernt den Auth-Zugang samt Profil und macht offene Einladungslinks ungültig. Das eigene Konto ist geschützt. Konten mit Ausleihen, Reservationen oder Rückgabekontrollen bleiben auch nach Abschluss der Buchung erhalten. Bei Bedarf «Sperren» verwenden.
 
 Die Funktion benötigt die Migration `delete_unused_accounts` und eine aktuelle Version von `admin`. Der Fremdschlüssel von `profiles.id` zu `auth.users.id` löscht das Profil beim Löschen des Auth-Kontos mit. Die Fremdschlüssel von Ausleihen und Reservationen verhindern bei vorhandener Historie die gesamte Löschung.
 
@@ -142,7 +140,7 @@ returning p.id, p.is_developer;
 
 1. Railway baut die [Materialausleihe](https://gruppe6bljai-production.up.railway.app) aus GitHub `main`. Im Projekt `romantic-spontaneity` unter `production` → `Gruppe_6_BLJ_AI` → `Variables` alle drei Werte aus Schritt 4 mit `VITE_DEMO=false` hinterlegen. Die lokale `.env.local` bleibt auf dem Entwicklungsrechner. Vite übernimmt die Werte beim Build. Nach Änderungen neu bauen und den aktiven Commit prüfen.
 2. Die Anmeldung in einem privaten Fenster prüfen. Erscheint die alte Konfigurationsmeldung nur im normalen Browser, alle Tabs der Website und die installierte App schliessen und die Website online neu öffnen. Für Einladungen die Site URL, die erlaubte Weiterleitung `https://gruppe6bljai-production.up.railway.app/?einladung=1` und die Domains aus Schritt 3 abgleichen.
-3. Im Admin-Bestand pro Gerät «QR-Code» wählen. Die URL folgt dem Muster `https://material.schule.ch/?geraet=CAM-001`. Erst auf der endgültigen Domain drucken. Die URL bleibt beim Login erhalten. Jede Änderung der Domain erfordert neue Etiketten.
+3. Im Admin-Bestand pro Gerät «QR-Code» wählen. Die URL folgt dem Muster `https://material.schule.ch/?org=ORGANISATIONS-UUID&geraet=CAM-001`. Erst auf der endgültigen Domain drucken. Die URL bleibt beim Login erhalten. Jede Änderung der Domain erfordert neue Etiketten.
 4. Android mit Chrome öffnen und im Menü die App installieren bzw. zum Startbildschirm hinzufügen. Auf iOS in Safari über «Teilen» → «Zum Home-Bildschirm» hinzufügen und als Web-App öffnen. Kamerazugriff erlauben. Für Smartphones HTTPS verwenden. Eine LAN-Adresse über unverschlüsseltes HTTP reicht für die Kamera in der Regel nicht aus.
 5. Die App einmal online laden. Der Service Worker wird nur im Produktionsbuild registriert. Er speichert die Oberfläche und lokale Assets. Bei fehlendem Netz erscheint ein Hinweis und Buchungen sind deaktiviert. Nach einem Offline-Neustart können Anmeldung und Bestandsanzeige erst mit Netz aktualisiert werden.
 

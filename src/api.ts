@@ -8,7 +8,8 @@ export const demo = env.VITE_DEMO === 'true' ||
 async function connect(invitation = false) {
   if (!env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_PUBLISHABLE_KEY)
     throw Error('Supabase ist nicht eingerichtet. Bitte die Konfiguration prüfen.')
-  if (new URL(env.VITE_SUPABASE_URL).hostname === 'stjuchszfovtijydqmqk.supabase.co')
+  if (new URL(env.VITE_SUPABASE_URL).hostname === 'stjuchszfovtijydqmqk.supabase.co' &&
+      (!env.PROD || env.MODE !== 'live' || globalThis.location?.origin !== 'https://gruppe6bljai-production.up.railway.app'))
     throw Error('Dieser Branch benötigt ein separates Supabase-Projekt.')
   const {createClient} = await import('@supabase/supabase-js')
   return createClient(env.VITE_SUPABASE_URL,env.VITE_SUPABASE_PUBLISHABLE_KEY,{

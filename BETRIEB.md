@@ -1,14 +1,14 @@
 # Betrieb der Materialausleihe
 
-Stand vom 17. Dezember 2026 · INP · Testumgebung
+Produktive Materialausleihe und getrennte Testumgebung
 
 Für die separat betriebenen Railway-Services `material-landing` und `material-demo` gilt die [Betriebsanleitung für die Präsentation](PRAESENTATION.md#auf-railway-veröffentlichen). Beide laufen ohne eigene Datenbank.
 
 ## Was läuft?
 
-Die Supabase-Testdatenbank in Zürich enthält fünf Beispielgeräte. Das App-Schema aus `supabase/migrations/20261217000100_material.sql` wurde im SQL Editor in einer Transaktion eingerichtet. Die vorherigen vier Testtabellen liegen im nichtöffentlichen Schema `inp_archive`. Die Geräte wurden mit ihren bisherigen IDs übernommen. Der frühere Testserver vom Branch inp-plattform gehört nicht in die Vite-App.
+Das Gruppenprojekt in Zürich führt Geräte und Buchungen pro [Organisation](ORGANISATIONEN.md). Der Produktivbestand wurde «Basislehrjahr Mediamatik» zugeordnet. Die interne Geräte-ID ist nur innerhalb einer Organisation eindeutig.
 
-**Migrationsstand** – Nach dem Schemaabgleich wurde die Basismigration 20261217000100 als angewandt registriert. Die Migration 20261217151108 ermöglicht die Löschung von Konten ohne Buchungs- oder Kontrollhistorie. Vor weiteren Migrationen Projekt und Versionsliste mit `supabase migration list` prüfen. Neue, leere Testprojekte verwenden alle Migrationen in aufsteigender Reihenfolge. In der App heissen die Rollen student, office und admin. Die Rückgabe gibt das Gerät sofort frei. Die Admin-Kontrolle erfolgt anschliessend.
+**Migrationsstand** – Für die Organisationsverwaltung alle Migrationen bis einschliesslich `20261222185312_membership_roles.sql` und die aktuelle Edge Function `admin` einsetzen. Nach dem Schemaabgleich wurde die Basismigration 20261217000100 als angewandt registriert. Die Migration 20261217151108 ermöglicht die Löschung von Konten ohne Buchungs- oder Kontrollhistorie. Vor weiteren Migrationen Projekt und Versionsliste mit `supabase migration list` prüfen. Neue, leere Testprojekte verwenden alle Migrationen in aufsteigender Reihenfolge. In der App heissen die Rollen student, office und admin. Die Rückgabe gibt das Gerät sofort frei. Die Admin-Kontrolle erfolgt anschliessend.
 
 ## Systemarchitektur
 

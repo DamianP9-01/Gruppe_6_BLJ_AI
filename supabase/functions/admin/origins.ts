@@ -2,6 +2,17 @@ const local = 'http://localhost:5173'
 const railway = 'https://gruppe6bljai-production.up.railway.app'
 const groupProject = 'https://stjuchszfovtijydqmqk.supabase.co'
 
+const testProject = 'https://elqypmufcmpcjtubzrgf.supabase.co'
+
+export function deploymentAllowed(projectUrl: string, origin: string | null) {
+  return projectUrl !== groupProject || origin === railway
+}
+
+export function canSendInvitations(projectUrl: string, redirect: string | null, sink: string | undefined) {
+  if (projectUrl === groupProject) return redirect === railway + '/?einladung=1'
+  return projectUrl === testProject && sink === 'configured'
+}
+
 // Keep this project's hosted origin out of unrelated Supabase deployments.
 function allowedOrigins(projectUrl: string, configured: string | undefined) {
   return configured === undefined

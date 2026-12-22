@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { appOrigin, invitationRedirect } from './origins.ts'
-import { mayManage, roles, testAccount, testDomain } from './accounts.ts'
+import { appOrigin, canSendInvitations, deploymentAllowed, invitationRedirect } from './origins.ts'
+import { archiveDomain, mayManage, roles, testAccount, testDomain } from './accounts.ts'
 
 const url = Deno.env.get('SUPABASE_URL')!
 const key = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default
@@ -9,7 +9,7 @@ const configuredOrigins = Deno.env.get('APP_ORIGIN')
 
 Deno.serve(async req => {
   const origin = appOrigin(url,configuredOrigins,req.headers.get('origin'))
-  if (!origin) return Response.json({error:'App-Domain nicht freigegeben.'},{status:403})
+  if (!origin || !deploymentAllowed(url,req.headers.get('origin'))) return Response.json({error:'App-Domain nicht freigegeben.'},{status:403})
   const headers = {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
@@ -32,13 +32,17 @@ Deno.serve(async req => {
     if (!actor || actor.blocked || actor.is_test) return reply(403,'Admin-Rechte erforderlich.')
 
     const a = await req.json()
-    if (url === 'https://stjuchszfovtijydqmqk.supabase.co') return reply(403,'Testprojekt erforderlich.')
     if (!actor.is_developer && a.type !== 'respond') {
       if (!a.org || ['createTest','block','deleteAccount','createOrganisation','deleteOrganisation','promote'].includes(a.type))
         return reply(403,'Developer-Rechte erforderlich.')
       const {data:member} = await db.from('memberships').select('role,state')
         .eq('org',a.org).eq('user_id',user.id).single()
       if (member?.role !== 'admin' || member.state !== 'active') return reply(403,'Admin-Rechte erforderlich.')
+    }
+    if (a.type === 'block' && typeof a.blocked !== 'boolean') return reply(400,'Ungültiger Sperrstatus.')
+    if (a.type === 'block' && a.blocked === false) {
+      const {data:target} = await db.from('profiles').select('email').eq('id',a.id).single()
+      if (!target || target.email.endsWith(archiveDomain)) return reply(409,'Dieses Konto ist nicht verfügbar.')
     }
     if (a.type === 'changeRole') {
       if (typeof a.org!=='string' || !a.org || typeof a.id!=='string' || !a.id ||
@@ -68,7 +72,7 @@ Deno.serve(async req => {
       const developer = a.role === 'developer'
       if ((developer || a.role==='admin') && !actor.is_developer) return reply(403,'Nur Developer dürfen weitere Developer einladen.')
       if (typeof a.name!=='string' || !a.name.trim() || a.name.length>90 ||
-        typeof a.email!=='string' || a.email.trim().toLowerCase().endsWith(testDomain) ||
+        typeof a.email!=='string' || [testDomain,archiveDomain].some(domain=>a.email.trim().toLowerCase().endsWith(domain)) ||
         typeof a.role!=='string' || (!developer && !Object.hasOwn(roles,a.role)))
         return reply(400,'Ungültige Einladung.')
       const email = a.email.trim().toLowerCase()
@@ -83,10 +87,10 @@ Deno.serve(async req => {
         // Existing accounts confirm the pending membership in the app.
         a.id = existing.id
       } else {
-        if (Deno.env.get('TEST_SMTP_SINK') !== 'configured')
-          return reply(409,'Zuerst einen Test-Mailserver ohne externe Zustellung konfigurieren.')
         const redirectTo = invitationRedirect(url,configuredOrigins)
         if (!redirectTo) return reply(500,'Keine App-Adresse für Einladungen konfiguriert.')
+        if (!canSendInvitations(url,redirectTo,Deno.env.get('TEST_SMTP_SINK')))
+          return reply(409,'Für dieses Projekt ist der Einladungsversand nicht freigegeben.')
         const invited = await db.auth.admin.inviteUserByEmail(email,{redirectTo})
         if (invited.error || !invited.data.user) return reply(400,'Einladung fehlgeschlagen.')
         a.id = invited.data.user.id
