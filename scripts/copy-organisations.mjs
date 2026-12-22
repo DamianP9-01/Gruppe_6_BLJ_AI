@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url'
 
 const production='stjuchszfovtijydqmqk'
 const base=['20261217000100','20261217151108','20261218080137','20261218082420','20261218083526','20261218120000']
-const feature='20261218150000'
+const feature=['20261218150000','20261222183240']
 const tables={
   profiles:'id,name,email,role,blocked,is_developer,is_test',
   devices:'id,name,description,kind,image,active',
@@ -73,7 +73,7 @@ async function copy() {
     throw Error('Testumgebung unvollständig.')
   const target=database(host,TEST_DATABASE_PASSWORD)
   try {
-    await verifyVersions(target,[...base,feature])
+    await verifyVersions(target,[...base,...feature])
     const [state]=await target.unsafe(`select (select count(*) from public.organisations)=1
       and exists(select from public.organisations where name='Basislehrjahr Mediamatik')
       and not exists(select from auth.users) and not exists(select from public.devices) as empty`)

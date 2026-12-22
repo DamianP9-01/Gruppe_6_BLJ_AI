@@ -38,7 +38,7 @@ async function request(actor,action,failProfile=false){
       assert.equal(actor,'me')
       const {id,org}=request
       calls.push({id,org,name:request.name})
-      if(id==='NEW'||id==='existing') return {}
+      if(request.type==='deleteOrganisation'||id==='NEW'||id==='existing') return {}
       return {error:{code:'P0001',message:id==='USED'?'Nur deaktivieren':'Nicht gefunden'}}
     },
     from:table=>({
@@ -73,6 +73,18 @@ test('Edge rejects blocked developers, regular admins, test admins and forged ro
   assert.equal((await request(developer,{...create,role:'developer'})).response.status,400)
   assert.equal((await request(admin,{type:'invite',role:'developer'})).response.status,403)
   assert.equal((await request({...admin,is_test:true},{type:'save'})).response.status,403)
+})
+
+test('Only an active developer can request organisation deletion with a confirmed name and count',async()=>{
+  const action={type:'deleteOrganisation',org:'a',name:'Werkstatt',devices:2}
+  for(const actor of [{...developer,is_developer:false},{...developer,blocked:true},{...developer,is_test:true}]){
+    const {response,calls}=await request(actor,action)
+    assert.equal(response.status,403)
+    assert.deepEqual(calls,[])
+  }
+  for(const change of [{name:''},{org:null},{devices:-1},{devices:undefined}])
+    assert.equal((await request(developer,{...action,...change})).response.status,400)
+  assert.equal((await request(developer,action)).response.status,200)
 })
 
 test('Edge limits device removal to active admins and checks the confirmed ID and name',async()=>{

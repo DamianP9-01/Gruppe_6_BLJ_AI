@@ -73,6 +73,11 @@ nav .current:after {content:"";position:absolute;bottom:0;width:100%;height:3px;
 .org-picker button+button {margin-top:6px}
 .org-picker button[aria-current=true] {border-color:#74bcff66}
 .org-picker svg {color:var(--accent)}
+.home-link small {display:none}
+.org-picker input[type=search] {margin:0 0 10px}
+.org-choices {max-height:min(310px,39dvh);overflow:auto;overscroll-behavior:contain}
+.org-choices button span {min-width:0}
+.org-picker .manage-link {justify-content:center;border:0;color:var(--accent);margin-top:6px;font-size:14px}
 .account-panel button:focus-visible {outline-offset:0}
 .account-panel .sign-out {margin-top:6px;color:var(--soft)}
 @media(hover:hover){
@@ -149,6 +154,30 @@ dialog::backdrop {background:#030d19bd;backdrop-filter:blur(5px)}
 .success-note svg {color:var(--green)}
 .label {text-align:center;background:white;color:black;padding:15px;border-radius:10px}
 .label img {width:225px;max-width:100%;margin:auto}
+.organisations {max-width:900px;margin:auto}
+.org-card {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding:20px 22px 12px}
+.active-org {border-color:#74bcff80}
+.org-summary,.org-title,.org-actions,.org-footer,.org-footer small {display:flex;align-items:center;gap:10px}
+.org-summary {gap:14px}
+.org-summary>div {min-width:0}
+.org-title,.org-actions {flex-wrap:wrap}
+.org-title h2 {font-size:19px}
+.org-symbol {display:grid;place-items:center;background:var(--bluewash);color:var(--accent);width:44px;height:44px;border-radius:12px;flex-shrink:0}
+.org-card .org-actions button {min-height:41px;font-size:13px;padding:9px 12px}
+.org-footer {grid-column:1/-1;border-top:1px solid var(--rule);padding-top:7px;justify-content:flex-end}
+.org-footer small,.org-footer button.link {font-size:13px;gap:7px;min-height:34px;margin:0}
+.org-footer button.link {color:var(--error)}
+.org-impact {border-block:1px solid var(--rule);padding:12px 0;display:grid;gap:6px}
+.org-impact span {display:flex;justify-content:space-between}
+@media(max-width:760px) {
+  .org-card {grid-template-columns:minmax(0,1fr);gap:14px}
+  .org-actions button {flex:auto}
+  .org-card .org-actions button {padding-inline:9px;gap:6px}
+  .org-title {gap:6px}
+  .org-title h2 {font-size:17px}
+  .org-summary {gap:10px}
+  .org-footer button.link {min-height:40px}
+}
 .offline {text-align:center;padding:10px;background:var(--amber);color:var(--bg);font-weight:700}
 .test-banner {text-align:center;padding:10px;background:var(--bluewash);color:var(--accent);font-weight:700;font-size:14px}
 @media(hover:hover) {
@@ -161,6 +190,9 @@ dialog::backdrop {background:#030d19bd;backdrop-filter:blur(5px)}
 }
 @media(max-width:1120px) {
   .profile .wide {display:none}
+  .home-link:has(small) {position:relative;display:block;min-width:0;text-align:left;padding-left:42px}
+  .home-link:has(small) .brand img {position:absolute;left:0;top:50%;transform:translateY(-50%)}
+  .home-link small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--accent);font-weight:400;margin-top:0}
   nav {gap:16px}
   nav button {font-size:13px;gap:6px}
   .products {gap:12px}

@@ -109,6 +109,9 @@ export function apply(db: Inventory, id: string, a: Action, time = Date.now()) {
       db.profiles.splice(index,1)
       break
     }
+    case 'createOrganisation':
+    case 'deleteOrganisation':
+      throw Error('Organisationen sind in der Demo nicht verfügbar.')
     case 'createTest':
       throw Error('Testkonten sind in der Demo nicht verfügbar.')
     case 'invite': {

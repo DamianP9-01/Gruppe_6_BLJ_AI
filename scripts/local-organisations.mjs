@@ -84,7 +84,7 @@ async function handle(tx,{email,selected,action}){
   return {}
 }
 
-const port=5176
+const port=Number(process.env.LOCAL_ORG_PORT||5176)
 const local={
   name:'local-organisations',
   enforce:'pre',

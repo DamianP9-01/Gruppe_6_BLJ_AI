@@ -85,6 +85,50 @@ test('Migrate existing inventory, isolate organisations and handle membership ch
   await assert.rejects(manage(dev,'createOrganisation',a,{name:'Fake'}),/permission denied/)
   await db.exec('reset role')
   await db.exec(readFileSync('supabase/tests/access.sql','utf8'))
+
+  // An organisation is never removable once a booking has existed, even after inspection.
+  await login(dev)
+  const organisations=(await inventory(a)).organisations
+  assert.equal(organisations.find(o=>o.id===a).hasHistory,true)
+  for(const o of organisations){
+    await assert.rejects(manage(dev,'deleteOrganisation',o.id,{name:o.name,devices:o.devices}),/geschützt/)
+  }
+  await manage(dev,'createOrganisation',a,{name:'Werkstatt'})
+  const c=(await inventory(a)).organisations.find(o=>o.name==='Werkstatt').id
+  await manage(dev,'save',c,{create:true,item:{id:'CAM-001',kind:'camera',active:true,image:'',description:'',name:'Sony'}})
+  await manage(dev,'invite',c,{role:'admin',id:admin})
+  await manage(admin,'respond',c,{accept:true})
+  await manage(dev,'invite',c,{role:'student',id:user})
+  const confirm={name:'Werkstatt',devices:1}
+  const remove=(actor,fields=confirm)=>manage(actor,'deleteOrganisation',c,fields)
+  await login(admin)
+  assert.equal((await inventory(c)).organisations.find(o=>o.id===c).devices,undefined)
+  await assert.rejects(remove(admin),/Developer/)
+  await assert.rejects(remove(dev,{...confirm,name:'Informatik'}),/Name/)
+  await assert.rejects(remove(dev,{...confirm,devices:0}),/Gerätebestand/)
+  await login(dev)
+  assert.deepEqual((await inventory(c)).organisations.find(o=>o.id===c),
+    {id:c,role:'admin',...confirm,pending:1,members:1,hasHistory:false})
+  await db.exec('begin')
+  await book(c,'reserve',{starts:new Date(Date.now()+60000),ends:new Date(Date.now()+120000)})
+  const reservation=(await inventory(c)).reservations[0]
+  await book(c,'cancelReservation',{id:reservation.id})
+  assert.equal((await inventory(c)).organisations.find(o=>o.id===c).hasHistory,true)
+  await assert.rejects(remove(dev),/geschützt/)
+  await db.exec('rollback')
+  await db.exec('set role authenticated')
+  await assert.rejects(sql('select private.delete_organisation($1,$2)',[dev,{...confirm,org:c}]),/permission denied/)
+  await db.exec('reset role; set role service_role')
+  await remove(dev)
+  await db.exec('reset role')
+  assert.equal((await inventory(c)).organisations.some(o=>o.id===c),false)
+  for(const table of ['devices','memberships'])
+    assert.equal(await sql('select count(*)::int as value from '+table+' where org=$1',[c]),0)
+  assert.equal((await inventory(b)).devices[0].name,'Nikon')
+  await login(user)
+  assert.equal((await inventory(b)).invitations.length,0)
+  assert.equal((await inventory(b)).me.org,b)
+  await assert.rejects(remove(dev),/bereits gelöscht/)
 })
 
 test('Never target production or an untrusted hostname',()=>{

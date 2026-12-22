@@ -73,13 +73,13 @@ export function AdminSheet({sheet,...props}:Controls & {sheet:Sheet}){
   </form>
 }
 
-export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>void}){
+export function Dashboard({data,run,disabled,show,manageOrganisations,members}:Controls & {show:(s:Sheet)=>void;manageOrganisations:()=>void;members:boolean}){
   const [confirmation,setConfirmation]=useState<{action:Action;title:string;detail:string;message:string}|null>(null)
   const [globalAccounts,setGlobalAccounts]=useState(false)
   const profiles=data.me.is_developer&&!globalAccounts
     ? data.profiles.filter(profile=>profile.member||profile.is_developer)
     : data.profiles
-  const [tab,setTab]=useState(0)
+  const [tab,setTab]=useState(members?3:0)
   const [deleteId,setDeleteId]=useState<string|null>(null)
   const [deviceToDelete,setDeviceToDelete]=useState<Device|null>(null)
   const hasBookings=deviceToDelete && (data.loans.some(l=>l.device_id===deviceToDelete.id)
@@ -91,7 +91,12 @@ export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>v
   const pending=data.loans.filter(l=>l.returned&&!l.checked)
   const tabs=['Bestand','Ausleihen','Kontrollen','Konten']
   return <section className="stack">
-    <h1>Admin-Dashboard</h1>
+    <div className="line flex-wrap">
+      <div><h1>Admin-Dashboard</h1>
+        {data.me.org&&<small>{data.organisations?.find(o=>o.id===data.me.org)?.name} · {roleLabel(data.me)}</small>}
+      </div>
+      {data.me.is_developer&&<button className="outline" onClick={manageOrganisations}><Icon name="organisation"/>Organisationen verwalten</button>}
+    </div>
     <div className="tabs">{tabs.map((t,i)=><button key={t} className={i===tab?'selected':''} onClick={()=>setTab(i)}>{t} <b>{[data.devices,active,pending,profiles][i].length}</b></button>)}</div>
     <div className="line flex-wrap"><h2>{['Geräte','Laufende Ausleihen','Offene Rückgabekontrollen','Benutzerkonten'][tab]}</h2>
       {tab===0&&<button className="primary" onClick={()=>show({kind:'edit',item:empty})}><Icon name="plus"/>Gerät erfassen</button>}
@@ -100,14 +105,6 @@ export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>v
         <button className="primary" onClick={()=>show({kind:'invite'})}><Icon name="plus"/>Einladen</button>
       </div>}
     </div>
-    {tab===3&&data.me.is_developer&&<form className="panel stack" onSubmit={e=>{
-      const name=field(e)('organisation')
-      if(name) run({type:'createOrganisation',name},'Organisation erstellt')
-    }}>
-      <label>Neue Organisation<input required name="organisation" maxLength={90} placeholder="Name der Organisation"/></label>
-      <button className="outline" disabled={disabled}>Organisation erstellen</button>
-      <small>Nach dem Erstellen wechselst du automatisch zur neuen Organisation. Lade Admins über «Einladen» ein oder weise einem Mitglied die Admin-Rolle zu.</small>
-    </form>}
     {confirmation&&<Modal title={confirmation.title} close={()=>setConfirmation(null)}>
       <p>{confirmation.detail}</p>
       <button className="outline" onClick={()=>setConfirmation(null)}>Abbrechen</button>

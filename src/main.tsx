@@ -7,6 +7,7 @@ import { demo, load, openInvitation, signIn, signOut, write, type Invitation } f
 import { demoAccounts, demoPassword } from './demo'
 import { availability, kindLabels, roleLabel, type Action, type Credentials, type Device, type Snapshot } from './model'
 import { Brand, date, Deadline, Icon, Modal, Picture, Scanner, Status, type SymbolName } from './ui'
+import { OrganisationMenu, Organisations } from './organisations'
 import { AdminSheet, Dashboard, Reservations, type Sheet } from './manage'
 
 type Route = {page:string;id:string}
@@ -169,7 +170,18 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
   },[success])
   useEffect(()=>{
     const org=data?.me.org
-    if(!org || !data) return
+    if(!data) return
+    if(!org){
+      if(data.organisations?.length===0){
+        try { window.localStorage?.removeItem('material-org-'+data.me.id) } catch { /* Storage may be disabled. */ }
+        const url=new URL(location.href)
+        if(!url.searchParams.has('geraet')){
+          url.searchParams.delete('org')
+          history.replaceState({},'',url)
+        }
+      }
+      return
+    }
     try { window.localStorage?.setItem('material-org-'+data.me.id,org) } catch { /* URL still pins this tab. */ }
     const url=new URL(location.href)
     if(!url.searchParams.has('geraet')){
@@ -250,7 +262,9 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
   const nav:[string,SymbolName,string][]=[['start','home','Startseite'],['scan','scan','Scannen'],['ausleihen','box','Meine Ausleihen']]
   if(canReserve)nav.push(['reservationen','calendar','Reservationen'])
   if(admin)nav.push(['admin','admin','Admin'])
-  const page=nav.some(n=>n[0]===view.page)||view.page==='details'?view.page:'start'
+  const manageOrganisations=()=>go('organisationen')
+  const page=view.page==='organisationen'&&me.is_developer?'organisationen':
+    nav.some(n=>n[0]===view.page)||view.page==='details'?view.page:'start'
   const active=devices.filter(d=>d.active)
   const free=active.filter(d=>availability(data,d,me.id).free)
   const mine=loans.filter(l=>l.user_id===me.id&&!l.returned)
@@ -272,8 +286,8 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
   const credentials=success?.credentials
   return <>
     <header><div className="wrap bar">
-      <button aria-label="Zur Startseite" onClick={()=>go('start')}><Brand/></button>
-      <nav>{nav.map(([key,icon,name])=><button key={key} className={(page==='details'?'start':page)===key?'current':''} onClick={()=>go(key)}>
+      <button className="home-link" aria-label="Zur Startseite" onClick={()=>go('start')}><Brand/>{activeOrganisation&&<small>{activeOrganisation.name}</small>}</button>
+      <nav>{nav.map(([key,icon,name])=><button key={key} className={(page==='details'?'start':page==='organisationen'?'admin':page)===key?'current':''} onClick={()=>go(key)}>
         <Icon name={icon}/><span className="wide">{name}</span><span className="mobile">{key==='ausleihen'?'Ausleihen':key==='start'?'Start':key==='reservationen'?'Planen':name}</span></button>)}</nav>
       <div className="account" ref={accountBox}>
         <button className="profile" ref={accountButton} aria-label="Konto und Abmeldung"
@@ -287,14 +301,7 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
             <strong>{me.name}</strong><small>{me.email}</small>
             {!activeOrganisation&&<small>{roleLabel(me)}</small>}
           </div>
-          {activeOrganisation&&<div className="account-options org-picker" role="group" aria-labelledby="org-heading">
-            <h3 id="org-heading">{data.organisations?.length===1?'Organisation':'Organisation wechseln'}</h3>
-            {data.organisations?.map(o=><button key={o.id} aria-current={o.id===me.org}
-              disabled={disabled||o.id===me.org} onClick={()=>switchOrganisation(o.id)}>
-              <span>{o.name}<small>{me.is_developer?'Developer':roleLabel(o)}</small></span>
-              <Icon name={o.id===me.org?'check':'next'} size={20}/>
-            </button>)}
-          </div>}
+          {data.organisations&&<OrganisationMenu data={data} disabled={disabled} choose={switchOrganisation} manage={manageOrganisations}/>}
           {demo&&<div className="account-options">
             <h3>Demokonto wechseln</h3>
             {demoAccounts().map(p=><button key={p.id} disabled={busy||p.id===me.id} aria-current={p.id===me.id}
@@ -327,7 +334,10 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
           <button className="outline" disabled={disabled} onClick={()=>run({type:'respond',org:o.id,accept:false},'Einladung abgelehnt')}>Ablehnen</button>
         </div>
       </section>)}
-      {data.organisations?.length===0&&<p className="panel">Keine aktive Organisation. Bitte wende dich an die Administration.</p>}
+      {data.organisations?.length===0&&page!=='organisationen'&&<div className="panel stack">
+        {me.is_developer?<><h2>Noch keine Organisation</h2><button className="primary" onClick={manageOrganisations}>Organisation erstellen</button></>
+          :<p>Keine aktive Organisation. Bitte wende dich an die Administration.</p>}
+      </div>}
       {page==='start'&&data.organisations?.length!==0&&<>
         <section className="hero"><div><h1>Hallo, {me.name.split(' ')[0]}!</h1>
           <p>Scanne den QR-Code am Gerät, um es auszuleihen oder zurückzugeben.</p>
@@ -368,7 +378,9 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
         <p>{mine.length?'Stelle das Gerät zurück und bestätige die Rückgabe hier oder per QR-Code.':'Du hast aktuell keine Geräte ausgeliehen.'}</p>
         {loanRows}<button className="link" onClick={()=>go('scan')}><Icon name="scan"/>QR-Code scannen</button></section>}
       {page==='reservationen'&&canReserve&&<Reservations {...controls} initial={view.id}/>}
-      {page==='admin'&&admin&&<Dashboard {...controls} show={setSheet}/>}
+      {page==='organisationen'&&me.is_developer&&<Organisations {...controls} choose={switchOrganisation}
+        members={id=>id===me.org?go('admin','konten'):location.assign('/?org='+encodeURIComponent(id)+'&seite=admin&id=konten')}/>}
+      {page==='admin'&&admin&&<Dashboard key={view.id} {...controls} show={setSheet} members={view.id==='konten'} manageOrganisations={manageOrganisations}/>}
     </main>
     {sheet&&admin&&<Modal close={close} title={sheet.kind==='test'?'Testkonto hinzufügen':sheet.kind==='invite'?'Konto einladen':sheet.kind==='label'?'QR-Etikett':sheet.item.id?'Gerät bearbeiten':'Gerät erfassen'}><AdminSheet {...controls} sheet={sheet}/></Modal>}
     {returning&&<Modal close={close} title="Rückgabe bestätigen"><p>Hast du {returning.name} ({returning.id}) mit Zubehör zurückgestellt?</p>

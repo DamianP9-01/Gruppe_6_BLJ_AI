@@ -34,7 +34,7 @@ Deno.serve(async req => {
     const a = await req.json()
     if (url === 'https://stjuchszfovtijydqmqk.supabase.co') return reply(403,'Testprojekt erforderlich.')
     if (!actor.is_developer && a.type !== 'respond') {
-      if (!a.org || ['createTest','block','deleteAccount','createOrganisation','promote'].includes(a.type))
+      if (!a.org || ['createTest','block','deleteAccount','createOrganisation','deleteOrganisation','promote'].includes(a.type))
         return reply(403,'Developer-Rechte erforderlich.')
       const {data:member} = await db.from('memberships').select('role,state')
         .eq('org',a.org).eq('user_id',user.id).single()
@@ -96,6 +96,9 @@ Deno.serve(async req => {
       if (removed.error) return reply(409,'Konto konnte nicht gelöscht werden. Bei Ausleihen, Reservationen oder Kontrollen kannst du es nur sperren.')
     }
     if (a.type === 'createTest' || a.type === 'deleteAccount') return reply(200)
+    if (a.type === 'deleteOrganisation' && (typeof a.org!=='string' || !a.org ||
+        typeof a.name!=='string' || !a.name.trim() || !Number.isSafeInteger(a.devices) || a.devices<0))
+      return reply(400,'Bitte bestätige die Organisation und den Gerätebestand.')
     if (a.type === 'deleteDevice' && (typeof a.id!=='string' || !/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(a.id) ||
         typeof a.name!=='string' || !a.name.trim())) return reply(400,'Ungültige Gerätedaten.')
     const result = await db.rpc('manage',{actor:user.id,request:a})

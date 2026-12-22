@@ -293,7 +293,8 @@ test('Fehler beim Erstellen lässt die Organisation und den eingegebenen Namen u
   user.me.is_developer=true
   start('/?seite=admin',user)
   await screen.findByText('Admin-Dashboard')
-  click(/Konten/)
+  click('Organisationen verwalten')
+  click('Neue Organisation')
   write.mockRejectedValueOnce(Error('Name bereits vergeben'))
   enter('Neue Organisation','Gestaltung')
   await act(async()=>click('Organisation erstellen'))
@@ -352,4 +353,28 @@ test('Bei einer einzigen Organisation verspricht das Menü keinen Wechsel',async
   fireEvent.click(await screen.findByRole('button',{name:'Konto und Abmeldung'}))
   expect(screen.getByRole('heading',{name:'Organisation'})).toBeTruthy()
   expect(screen.getByRole('button',{name:/Mediamatik.*Admin/}).disabled).toBe(true)
+})
+
+test('Organisationsverwaltung ist nur für Developer zugänglich',async()=>{
+  start('/?seite=organisationen',multiSession())
+  await screen.findByRole('heading',{name:/Hallo/})
+  click('Konto und Abmeldung')
+  expect(screen.queryByText('Organisationen verwalten')).toBeNull()
+  expect(screen.queryByText('Organisation löschen')).toBeNull()
+})
+
+test('Suche, aktive Organisation und geschützte Buchungshistorie',async()=>{
+  const user=multiSession()
+  user.me.is_developer=true
+  user.organisations[0].hasHistory=true
+  for(let i=0;i<5;i++) user.organisations.push({id:'t'+i,name:'Werkstatt '+i,role:'admin',hasHistory:false,devices:0,members:0,pending:0})
+  start('/?seite=organisationen',user)
+  await screen.findByText(/Löschen gesperrt/)
+  expect(within(screen.getByRole('article',{name:'Mediamatik'})).queryByText('Organisation löschen')).toBeNull()
+  enter('Organisation suchen','werKstatt 3')
+  expect(screen.getAllByRole('article')).toHaveLength(1)
+  click('Organisation löschen')
+  enter('Organisationsname zur Bestätigung','Werkstatt 3')
+  await act(async()=>click('Endgültig löschen'))
+  expect(write).toHaveBeenCalledWith(user.me,{type:'deleteOrganisation',org:'t3',name:'Werkstatt 3',devices:0})
 })
