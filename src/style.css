@@ -140,7 +140,13 @@ input[type=checkbox] {accent-color:var(--accent);width:19px;height:19px}
 dialog {color:var(--ink);margin:auto;width:min(465px,92%);max-height:90dvh;overflow:auto}
 dialog>.stack {padding:24px}
 dialog::backdrop {background:#030d19bd;backdrop-filter:blur(5px)}
-.done {display:grid;place-items:center;align-self:center;border-radius:50%;background:var(--green);color:var(--bg);height:64px;width:64px}
+.success-note {
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%);pointer-events:none;z-index:4;
+  display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 32px);
+  padding:10px 16px;border-radius:14px;border:1px solid var(--rule);background:var(--surface);
+  box-shadow:0 4px 20px #030d1955;font-size:14px;font-weight:700;
+}
+.success-note svg {color:var(--green)}
 .label {text-align:center;background:white;color:black;padding:15px;border-radius:10px}
 .label img {width:225px;max-width:100%;margin:auto}
 .offline {text-align:center;padding:10px;background:var(--amber);color:var(--bg);font-weight:700}
@@ -163,6 +169,7 @@ dialog::backdrop {background:#030d19bd;backdrop-filter:blur(5px)}
 }
 @media(max-width:940px) {
   .bar {height:66px}
+  .success-note {bottom:calc(84px + env(safe-area-inset-bottom))}
   .profile .wide {display:block}
   nav {position:fixed;bottom:0;left:0;right:0;z-index:5;justify-content:space-around;background:var(--surface);border-top:1px solid var(--rule);gap:0;padding:0 0 env(safe-area-inset-bottom)}
   nav button {height:70px;flex:1;flex-direction:column;font-size:11px;gap:5px}
@@ -226,7 +233,7 @@ dialog::backdrop {background:#030d19bd;backdrop-filter:blur(5px)}
 }
 @media print {
   body,dialog {background:white;color:black}
-  header,main,.offline,dialog .stack>:not(.label),dialog::backdrop {display:none}
+  header,main,.offline,.success-note,dialog .stack>:not(.label),dialog::backdrop {display:none}
   dialog[open] {position:static;border:0;margin:0;max-height:none}
   .label {width:60mm;padding:0}
   .label img {width:38mm}

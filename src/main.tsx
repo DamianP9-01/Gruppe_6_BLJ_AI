@@ -30,6 +30,12 @@ function Login({submit,busy,invited}:{submit:(email:string,password:string)=>voi
   </form>
 }
 
+function switchOrganisation(id:string){
+  location.assign('/?org='+encodeURIComponent(id))
+}
+
+type CreatedOrganisation = {name:string;developer:string}
+
 export function App(){
   const [data,setData]=useState<Snapshot|null>(null)
   const [loading,setLoading]=useState(true)
@@ -38,7 +44,9 @@ export function App(){
   const invitation=useRef<Invitation|null>(null)
   const revision=useRef(0)
 
-  async function refresh(){
+  const pendingOrganisation=useRef<CreatedOrganisation|null>(null)
+  async function refresh(created?:CreatedOrganisation){
+    if(created) pendingOrganisation.current=created
     const request=++revision.current
     try {
       const pending=invitation.current
@@ -48,10 +56,20 @@ export function App(){
         setError('Sitzung gewechselt. Die Passwortvergabe wurde beendet.')
       }
       const current=await load()
-      if(request===revision.current) setData(current)
+      if(request!==revision.current) return
+      const target=pendingOrganisation.current
+      pendingOrganisation.current=null
+      if(target && current?.me.is_developer && current.me.id===target.developer){
+        // Organisation names are unique. The write endpoint only confirms creation.
+        const org=current.organisations?.find(o=>o.name===target.name)
+        if(org) return switchOrganisation(org.id)
+        setError('Organisation erstellt. Der automatische Wechsel ist fehlgeschlagen. Bitte öffne das Kontomenü.')
+      }
+      setData(current)
     } catch(e) {
       if(request===revision.current){
         invitation.current=null
+        pendingOrganisation.current=null
         setData(null)
         setError(e instanceof Error?e.message:'Sitzung konnte nicht geladen werden.')
       }
@@ -76,6 +94,7 @@ export function App(){
       // Hide the previous account before the network request, even offline.
       if(!invitation.current && (!event.key || event.key.endsWith('-auth-token') || event.key==='material-demo-v1-login')){
         revision.current++
+        pendingOrganisation.current=null
         setData(null)
         setError('')
         setLoading(navigator.onLine)
@@ -108,7 +127,7 @@ type SessionProps = {
   online: boolean
   invitation: Invitation|null
   finish: ()=>void
-  refresh: ()=>Promise<void>
+  refresh: (created?:CreatedOrganisation)=>Promise<void>
   error: string
   setError: (error:string)=>void
 }
@@ -142,7 +161,12 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
     }
   },[account])
   const [returning,setReturning]=useState<Device|null>(null)
-  const [success,setSuccess]=useState<{text:string;action:Action;credentials?:Credentials}|null>(null)
+  const [success,setSuccess]=useState<{text:string;credentials?:Credentials}|null>(null)
+  useEffect(()=>{
+    if(!success || success.credentials) return
+    const timer=window.setTimeout(()=>setSuccess(null),3000)
+    return ()=>window.clearTimeout(timer)
+  },[success])
   useEffect(()=>{
     const org=data?.me.org
     if(!org || !data) return
@@ -201,12 +225,17 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
   }
   async function run(action:Action,message:string){
     if(!data||busy) return
+    setSuccess(null)
     setBusy(true)
     try{
       const credentials=await write(data.me,action)
       close()
-      setSuccess({text:message,action,credentials})
-      await refresh()
+      if(action.type==='createOrganisation'){
+        await refresh({name:action.name,developer:data.me.id})
+      } else {
+        setSuccess({text:message,credentials})
+        await refresh()
+      }
     } catch(e){fail(e);await refresh()}finally{setBusy(false)}
   }
   const offline=!online&&<div className="offline" role="status">Offline · Buchungen benötigen eine Internetverbindung.</div>
@@ -240,8 +269,7 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
       <button className="outline" disabled={disabled} onClick={()=>setReturning(d)}><Icon name="undo" size={17}/>Zurückgeben</button>
     </div>
   })
-  const confirmed=success?.action
-  const deviceName=confirmed && 'device' in confirmed ? devices.find(d=>d.id===confirmed.device)?.name : ''
+  const credentials=success?.credentials
   return <>
     <header><div className="wrap bar">
       <button aria-label="Zur Startseite" onClick={()=>go('start')}><Brand/></button>
@@ -262,7 +290,7 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
           {activeOrganisation&&<div className="account-options org-picker" role="group" aria-labelledby="org-heading">
             <h3 id="org-heading">{data.organisations?.length===1?'Organisation':'Organisation wechseln'}</h3>
             {data.organisations?.map(o=><button key={o.id} aria-current={o.id===me.org}
-              disabled={disabled||o.id===me.org} onClick={()=>location.assign('/?org='+encodeURIComponent(o.id))}>
+              disabled={disabled||o.id===me.org} onClick={()=>switchOrganisation(o.id)}>
               <span>{o.name}<small>{me.is_developer?'Developer':roleLabel(o)}</small></span>
               <Icon name={o.id===me.org?'check':'next'} size={20}/>
             </button>)}
@@ -282,6 +310,16 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
     {offline}
     {me.is_test&&<p className="test-banner">{roleLabel(me)} · Nur Beispieldaten in diesem Browser</p>}
     <main className="wrap">
+      {credentials&&me.is_developer&&<section className="panel stack narrow invitation" aria-label="Testkonto erstellt">
+        <h2>Testkonto erstellt</h2>
+        <p>Speichere die Zugangsdaten jetzt. Das Passwort wird nur hier angezeigt.</p>
+        <label>E-Mail<input readOnly autoFocus value={credentials.email} onFocus={e=>e.target.select()}/></label>
+        <label>Passwort<input readOnly value={credentials.password} onFocus={e=>e.target.select()}/></label>
+        <div className="flex flex-wrap gap-2">
+          <button disabled={disabled} className="outline" onClick={()=>authenticate(credentials.email,credentials.password)}>Als Testkonto anmelden</button>
+          <button className="primary" onClick={()=>setSuccess(null)}>Schliessen</button>
+        </div>
+      </section>}
       {data.invitations?.map(o=><section className="panel stack invitation" key={o.id}>
         <h2>Einladung · {o.name}</h2><p>Deine Rolle nach dem Beitritt ist «{roleLabel(o)}».</p>
         <div className="flex flex-wrap gap-2">
@@ -336,15 +374,7 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
     {returning&&<Modal close={close} title="Rückgabe bestätigen"><p>Hast du {returning.name} ({returning.id}) mit Zubehör zurückgestellt?</p>
       <button className="primary" disabled={disabled} onClick={()=>run({type:'return',device:returning.id},'Rückgabe erfolgreich')}>Ja, zurückgeben</button>
       <button className="outline" onClick={close}>Abbrechen</button></Modal>}
-    {success&&<Modal close={close} title={success.text}><div className="done"><Icon name="check" size={32}/></div>
-      {deviceName&&<h3 className="text-center">{deviceName}</h3>}
-      {success.credentials&&me.is_developer&&<>
-        <p>Speichere die Zugangsdaten jetzt. Das Passwort wird nur hier angezeigt.</p>
-        <label>E-Mail<input readOnly value={success.credentials.email} onFocus={e=>e.target.select()}/></label>
-        <label>Passwort<input readOnly value={success.credentials.password} onFocus={e=>e.target.select()}/></label>
-        <button disabled={disabled} className="outline" onClick={()=>authenticate(success.credentials?.email,success.credentials?.password)}>Als Testkonto anmelden</button>
-      </>}
-      <button className="primary" onClick={()=>success.action.type==='borrow'?go('ausleihen'):close()}>{success.action.type==='borrow'?'Meine Ausleihen':'OK'}</button></Modal>}
+    {success&&!credentials&&<div className="success-note" role="status"><Icon name="check" size={18}/>{success.text}</div>}
     {alert}
   </>
 }

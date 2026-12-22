@@ -268,6 +268,8 @@ test('Einladungen sind auf eigene Admin-Organisationen und reguläre Rollen besc
   enter('E-Mail','test@example.test')
   await act(async()=>click('Einladung senden'))
   expect(write).toHaveBeenCalledWith(user.me,expect.objectContaining({org:'c',role:'student',type:'invite'}))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('status').textContent).toContain('Einladung erstellt')
 })
 
 test.each(['?geraet=CAM-001','?org=b&geraet=CAM-001','?org=a&org=b&geraet=CAM-001'])('Kein falsches Gerät bei %s',async query=>{
@@ -286,15 +288,38 @@ test('Einladung ist auch ohne aktive Mitgliedschaft verfügbar',async()=>{
   expect(write).toHaveBeenCalledWith(user.me,{type:'respond',org:'b',accept:true})
 })
 
-test('Developer kann eine Organisation erstellen',async()=>{
+test('Fehler beim Erstellen lässt die Organisation und den eingegebenen Namen unverändert',async()=>{
   const user=multiSession()
   user.me.is_developer=true
   start('/?seite=admin',user)
   await screen.findByText('Admin-Dashboard')
   click(/Konten/)
+  write.mockRejectedValueOnce(Error('Name bereits vergeben'))
   enter('Neue Organisation','Gestaltung')
   await act(async()=>click('Organisation erstellen'))
   expect(write).toHaveBeenCalledWith(user.me,{type:'createOrganisation',name:'Gestaltung'})
+  expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe('Name bereits vergeben')
+  click('Verstanden')
+  expect(screen.getByLabelText('Neue Organisation').value).toBe('Gestaltung')
+  expect(new URLSearchParams(location.search).get('org')).toBe('a')
+  expect(screen.queryByRole('status')).toBeNull()
+})
+
+test('Einmalige Zugangsdaten bleiben auf der Seite bis zum Schliessen sichtbar',async()=>{
+  const user=multiSession()
+  user.me.is_developer=true
+  start('/?seite=admin',user)
+  await screen.findByText('Admin-Dashboard')
+  click(/Konten/)
+  click('Testkonto')
+  write.mockResolvedValueOnce({email:'neu@demo.example.test',password:'test-password'})
+  await act(async()=>click('Testkonto erstellen'))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  const panel=within(screen.getByRole('region',{name:'Testkonto erstellt'}))
+  expect(panel.getByLabelText('Passwort').value).toBe('test-password')
+  expect(panel.getByLabelText('E-Mail').value).toBe('neu@demo.example.test')
+  click('Schliessen')
+  expect(screen.queryByLabelText('Passwort')).toBeNull()
 })
 
 test('Kontomenü zeigt Organisationen, Rollen und Abmeldung und schliesst per Escape oder Klick ausserhalb',async()=>{
