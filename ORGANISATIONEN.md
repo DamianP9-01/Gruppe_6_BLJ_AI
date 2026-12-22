@@ -20,7 +20,7 @@ Oben das Konto wechseln. Anika ist in Mediamatik Admin und in Informatik Lernend
 
 ## Bedienung
 
-- Developer erstellen unter **Admin → Konten** Organisationen. Die Auswahl oben legt den aktuellen Bestand fest. Unter **Alle Konten** können sie bestehende Personen als Admin einladen. Bei bestehenden Mitgliedern ist **Zum Admin machen** direkt verfügbar.
+- Developer erstellen unter **Admin → Konten** Organisationen. Ein Klick auf das Konto oben rechts öffnet die Organisationsauswahl über «Abmelden». Ein Häkchen markiert den aktiven Bestand. Unter **Alle Konten** können sie bestehende Personen als Admin einladen. Bei bestehenden Mitgliedern ist **Zum Admin machen** direkt verfügbar.
 - Admins wählen beim Einladen eine Organisation, in der sie selbst Admin sind. Sie vergeben die Rolle Lernende oder Geschäftsstelle. Bestehende Konten erhalten die Einladung direkt in der App. Neue Konten legen über die E-Mail zuerst ein Passwort fest. Zugriff gibt es erst nach Annahme.
 - Beim Wechsel lädt die App Geräte, Reservationen und Rechte neu. Die letzte Auswahl wird pro Konto gespeichert. Ein QR-Link hat Vorrang. Ohne Berechtigung öffnet er kein Gerät. Jede Organisation kann beispielsweise eine eigene `CAM-001` führen.
 - **Sperren** und **Entfernen** gelten für die ausgewählte Organisation. Dabei werden offene Reservationen dieser Person storniert. Ein Admin erfasst die tatsächliche Rückgabe unter **Ausleihen** und bestätigt die Kontrolle separat. Nur Developer sperren oder löschen ganze Konten. Die bisherige Historie verhindert eine Löschung.

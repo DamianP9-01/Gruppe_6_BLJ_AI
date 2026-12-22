@@ -120,6 +120,27 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
   const [onlyFree,setOnlyFree]=useState(false)
   const [sheet,setSheet]=useState<Sheet|null>(null)
   const [account,setAccount]=useState(false)
+  const accountBox=useRef<HTMLDivElement>(null)
+  const accountButton=useRef<HTMLButtonElement>(null)
+  useEffect(()=>{
+    if(!account) return
+    function outside(event:Event){
+      if(event.target instanceof Node && !accountBox.current?.contains(event.target)) setAccount(false)
+    }
+    function escape(event:KeyboardEvent){
+      if(event.key!=='Escape') return
+      setAccount(false)
+      accountButton.current?.focus()
+    }
+    document.addEventListener('pointerdown',outside)
+    document.addEventListener('focusin',outside)
+    document.addEventListener('keydown',escape)
+    return ()=>{
+      document.removeEventListener('pointerdown',outside)
+      document.removeEventListener('focusin',outside)
+      document.removeEventListener('keydown',escape)
+    }
+  },[account])
   const [returning,setReturning]=useState<Device|null>(null)
   const [success,setSuccess]=useState<{text:string;action:Action;credentials?:Credentials}|null>(null)
   useEffect(()=>{
@@ -204,6 +225,7 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
   const active=devices.filter(d=>d.active)
   const free=active.filter(d=>availability(data,d,me.id).free)
   const mine=loans.filter(l=>l.user_id===me.id&&!l.returned)
+  const activeOrganisation=data.organisations?.find(o=>o.id===me.org)
   const org=me.org || 'demo'
   const query=new URLSearchParams(location.search)
   const validLink=query.getAll('org').length===1 && query.get('org')===org && query.getAll('geraet').length===1
@@ -225,18 +247,38 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
       <button aria-label="Zur Startseite" onClick={()=>go('start')}><Brand/></button>
       <nav>{nav.map(([key,icon,name])=><button key={key} className={(page==='details'?'start':page)===key?'current':''} onClick={()=>go(key)}>
         <Icon name={icon}/><span className="wide">{name}</span><span className="mobile">{key==='ausleihen'?'Ausleihen':key==='start'?'Start':key==='reservationen'?'Planen':name}</span></button>)}</nav>
-      <button className="profile" aria-label="Konto und Abmeldung" onClick={()=>setAccount(true)}>
-        <span className="avatar">{me.name.split(' ').map(s=>s[0]).join('').slice(0,2)}</span>
-        <span className="wide"><strong>{me.name}</strong><small>{demo?'Demomodus':roleLabel(me)}</small></span><Icon name="down" size={16}/>
-      </button>
-    </div>
-    {!!data.organisations?.length&&<div className="wrap organisation">
-      {data.organisations.length===1?<strong>{data.organisations[0].name}</strong>:
-        <label>Organisation<select disabled={disabled} value={me.org} onChange={e=>location.assign('/?org='+e.target.value)}>
-          {data.organisations.map(o=><option key={o.id} value={o.id}>{o.name} · {me.is_developer?'Developer':roleLabel(o)}</option>)}
-        </select></label>}
-    </div>}
-    </header>
+      <div className="account" ref={accountBox}>
+        <button className="profile" ref={accountButton} aria-label="Konto und Abmeldung"
+          aria-expanded={account} aria-controls={account?'account-panel':undefined} onClick={()=>setAccount(open=>!open)}>
+          <span className="avatar">{me.name.split(' ').map(s=>s[0]).join('').slice(0,2)}</span>
+          <span className="wide"><strong>{me.name}</strong><small>{demo?'Demomodus':activeOrganisation?.name??roleLabel(me)}</small></span>
+          <Icon name="down" size={16}/>
+        </button>
+        {account&&<div className="account-panel" id="account-panel" role="group" aria-label="Kontomenü">
+          <div className="account-details">
+            <strong>{me.name}</strong><small>{me.email}</small>
+            {!activeOrganisation&&<small>{roleLabel(me)}</small>}
+          </div>
+          {activeOrganisation&&<div className="account-options" role="group" aria-label="Organisation">
+            <h3>Organisation</h3>
+            {data.organisations?.map(o=><button key={o.id} aria-current={o.id===me.org}
+              disabled={disabled||o.id===me.org} onClick={()=>location.assign('/?org='+encodeURIComponent(o.id))}>
+              <span>{o.name}<small>{me.is_developer?'Developer':roleLabel(o)}</small></span>
+              {o.id===me.org&&<Icon name="check" size={18}/>}
+            </button>)}
+          </div>}
+          {demo&&<div className="account-options">
+            <h3>Demokonto wechseln</h3>
+            {demoAccounts().map(p=><button key={p.id} disabled={busy||p.id===me.id} aria-current={p.id===me.id}
+              onClick={()=>authenticate(p.email,demoPassword)}>
+              {p.name===roleLabel(p)?p.name:p.name+' · '+roleLabel(p)}
+              {p.id===me.id&&<Icon name="check" size={18}/>}
+            </button>)}
+          </div>}
+          <button className="sign-out" disabled={busy} onClick={()=>authenticate()}><Icon name="logout" size={18}/>Abmelden</button>
+        </div>}
+      </div>
+    </div></header>
     {offline}
     {me.is_test&&<p className="test-banner">{roleLabel(me)} · Nur Beispieldaten in diesem Browser</p>}
     <main className="wrap">
@@ -290,9 +332,6 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
       {page==='reservationen'&&canReserve&&<Reservations {...controls} initial={view.id}/>}
       {page==='admin'&&admin&&<Dashboard {...controls} show={setSheet}/>}
     </main>
-    {account&&<Modal title={me.name} close={close}><p>{me.email} · {roleLabel(me)}</p>
-      {demo&&<><h3>Demokonto wechseln</h3>{demoAccounts().map(p=><button key={p.id} disabled={busy||p.id===me.id} className="outline" onClick={()=>authenticate(p.email,demoPassword)}>{p.name===roleLabel(p)?p.name:p.name+' · '+roleLabel(p)}</button>)}</>}
-      <button className="link" onClick={()=>authenticate()}><Icon name="logout"/>Abmelden</button></Modal>}
     {sheet&&admin&&<Modal close={close} title={sheet.kind==='test'?'Testkonto hinzufügen':sheet.kind==='invite'?'Konto einladen':sheet.kind==='label'?'QR-Etikett':sheet.item.id?'Gerät bearbeiten':'Gerät erfassen'}><AdminSheet {...controls} sheet={sheet}/></Modal>}
     {returning&&<Modal close={close} title="Rückgabe bestätigen"><p>Hast du {returning.name} ({returning.id}) mit Zubehör zurückgestellt?</p>
       <button className="primary" disabled={disabled} onClick={()=>run({type:'return',device:returning.id},'Rückgabe erfolgreich')}>Ja, zurückgeben</button>

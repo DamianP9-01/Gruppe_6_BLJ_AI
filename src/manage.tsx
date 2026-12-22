@@ -107,7 +107,7 @@ export function Dashboard({data,run,disabled,show}:Controls & {show:(s:Sheet)=>v
     }}>
       <label>Neue Organisation<input required name="organisation" maxLength={90} placeholder="Name der Organisation"/></label>
       <button className="outline" disabled={disabled}>Organisation erstellen</button>
-      <small>Wähle die Organisation oben aus. Lade Admins über «Einladen» ein oder weise einem Mitglied die Admin-Rolle zu.</small>
+      <small>Wähle die Organisation im Kontomenü aus. Lade Admins über «Einladen» ein oder weise einem Mitglied die Admin-Rolle zu.</small>
     </form>}
     {confirmation&&<Modal title={confirmation.title} close={()=>setConfirmation(null)}>
       <p>{confirmation.detail}</p>
