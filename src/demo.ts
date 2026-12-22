@@ -184,5 +184,14 @@ export async function demoWrite(me: Profile, action: Action) {
     localStorage.setItem(storageKey,JSON.stringify(data))
     return undefined
   }
-  return navigator.locks ? navigator.locks.request(storageKey,commit) : commit()
+  if (!navigator.locks) return commit()
+  const save = () => navigator.locks.request(storageKey,commit)
+  if (action.type !== 'borrow') return save()
+
+  // Ein zweiter Tab kann direkt nach der Freigabe noch den alten localStorage-Stand sehen.
+  // Gleichzeitige Ausleihen desselben Geräts deshalb nicht in die Schreibwarteschlange stellen.
+  return navigator.locks.request(storageKey + ':borrow:' + action.device, {ifAvailable:true}, lock => {
+    if (!lock) throw Error('Dieses Gerät wird gerade in einem anderen Tab ausgeliehen.')
+    return save()
+  })
 }

@@ -39,6 +39,7 @@ Deno.serve(async req => {
         .eq('org',a.org).eq('user_id',user.id).single()
       if (member?.role !== 'admin' || member.state !== 'active') return reply(403,'Admin-Rechte erforderlich.')
     }
+    if (a.type === 'block' && a.id === user.id) return reply(403,'Das eigene Konto ist geschützt.')
     if (a.type === 'block' && typeof a.blocked !== 'boolean') return reply(400,'Ungültiger Sperrstatus.')
     if (a.type === 'block' && a.blocked === false) {
       const {data:target} = await db.from('profiles').select('email').eq('id',a.id).single()
@@ -97,7 +98,7 @@ Deno.serve(async req => {
         const fields = developer ? {role:'admin',is_developer:true,name:a.name.trim()} : {name:a.name.trim()}
         const changed = await db.from('profiles').update(fields)
           .eq('id',a.id).eq('is_test',false).eq('is_developer',false).select('id').single()
-        if (changed.error) return reply(500,'Profil konnte nicht aktualisiert werden.')
+        if (changed.error) return reply(500,'Einladung verschickt, aber das Profil konnte nicht aktualisiert werden.')
         if (developer) return reply(200)
       }
     } else if (a.type === 'deleteAccount') {

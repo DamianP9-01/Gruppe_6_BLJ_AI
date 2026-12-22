@@ -255,3 +255,35 @@ describe('Trennung der Beispieldaten', () => {
     expect(createClient).not.toHaveBeenCalled()
   })
 })
+
+describe('Organisationsauswahl', () => {
+  const saved = '10000000-0000-4000-a000-000000000001'
+  const linked = '10000000-0000-4000-a000-000000000002'
+  it.each([['', saved], ['?org=' + linked + '&geraet=CAM-001', linked]])(
+    'lädt die persönliche Auswahl mit Vorrang für den Gerätelink %s', async (search, selected) => {
+      const getItem = vi.fn().mockReturnValue(saved)
+      vi.stubGlobal('window', { localStorage: { getItem } })
+      vi.stubGlobal('location', { search })
+      rpc.mockResolvedValue({data:{me:admin}})
+      await api.load()
+      expect(getItem).toHaveBeenCalledWith('material-org-admin')
+      expect(rpc).toHaveBeenCalledExactlyOnceWith('inventory', {selected})
+    }
+  )
+
+  it('bucht und verwaltet in der aktiven Organisation und beachtet das explizite Einladungsziel', async () => {
+    const actor = {...admin, org:saved}
+    const change = {type:'changeRole',id:'target',previous:'office',role:'student'}
+    const invite = {type:'invite',org:linked,role:'office',email,name:'Lea'}
+    rpc.mockResolvedValue({})
+    invoke.mockResolvedValue({data:{ok:true}})
+    await api.write(actor, borrow)
+    await api.write(actor, change)
+    await api.write(actor, invite)
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('book',{request:{...borrow,org:saved}})
+    expect(invoke.mock.calls).toEqual([
+      ['admin',{body:{...change,org:saved}}],
+      ['admin',{body:invite}]
+    ])
+  })
+})

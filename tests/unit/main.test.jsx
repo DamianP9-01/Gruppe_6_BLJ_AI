@@ -401,3 +401,120 @@ test.each([false,true])('Rollenauswahl schützt das eigene Konto und respektiert
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.getByRole('status').textContent).toContain('Rolle geändert')
 })
+
+test('Organisationssuche im Kontomenü filtert nach Namen und leert sich beim Schliessen', async () => {
+  const user=multiSession()
+  for (let i=1;i<=3;i++) user.organisations.push({id:'w'+i,name:'Werkstatt '+i,role:'office'})
+  start('/',user)
+  const trigger=await screen.findByRole('button',{name:'Konto und Abmeldung'})
+  fireEvent.click(trigger)
+  const menu=within(screen.getByRole('group',{name:'Organisation wechseln'}))
+  expect(menu.getAllByRole('button')[0].disabled).toBe(true)
+  enter('Organisation suchen','  WERKstatt 2 ')
+  expect(menu.getAllByRole('button')).toHaveLength(1)
+  expect(menu.getByRole('button',{name:/Werkstatt 2.*Geschäftsstelle/})).toBeTruthy()
+  enter('Organisation suchen','Unbekannt')
+  expect(menu.getByText('Keine Treffer')).toBeTruthy()
+  fireEvent.click(trigger)
+  fireEvent.click(trigger)
+  expect(screen.getByLabelText('Organisation suchen').value).toBe('')
+  expect(write).not.toHaveBeenCalled()
+})
+
+test('Ablehnen betrifft nur die ausgewählte Einladung und zeigt einen kurzen Hinweis',async()=>{
+  const user=multiSession()
+  user.invitations=[{id:'d',name:'Design',role:'admin'},{id:'e',name:'Englisch',role:'student'}]
+  start('/',user)
+  const buttons=await screen.findAllByRole('button',{name:'Ablehnen'})
+  load.mockResolvedValue({...user,invitations:user.invitations.slice(0,1)})
+  await act(async()=>fireEvent.click(buttons[1]))
+  expect(write).toHaveBeenCalledExactlyOnceWith(user.me,{type:'respond',org:'e',accept:false})
+  expect(screen.getByText('Einladung · Design')).toBeTruthy()
+  expect(screen.queryByText('Einladung · Englisch')).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('status').textContent).toContain('Einladung abgelehnt')
+})
+
+test.each([
+  ['Sperren',{type:'suspend',blocked:true},'Mitglied gesperrt'],
+  ['Entfernen',{type:'removeMember'},'Mitglied entfernt']
+])('%s verlangt Bestätigung und ändert nur die Mitgliedschaft',async(label,action,message)=>{
+  const user=multiSession()
+  user.profiles[0].member=true
+  start('/?seite=admin&id=konten',user)
+  await screen.findByText('Benutzerkonten')
+  expect(screen.queryByText('Global sperren')).toBeNull()
+  click(label)
+  const modal=screen.getByRole('dialog')
+  expect(modal.textContent).toContain('Max Keller')
+  expect(modal.textContent).toMatch(/Reservationen werden storniert.*Ausleihen bleiben offen/)
+  click('Abbrechen')
+  expect(write).not.toHaveBeenCalled()
+  click(label)
+  await act(async()=>click('Bestätigen'))
+  expect(write).toHaveBeenCalledExactlyOnceWith(user.me,{...action,id:'max'})
+  expect(screen.getByRole('status').textContent).toContain(message)
+})
+
+test('Lokale Sperre kann ohne globale Kontoänderung aufgehoben werden',async()=>{
+  const user=multiSession()
+  Object.assign(user.profiles[0],{member:true,suspended:true})
+  start('/?seite=admin&id=konten',user)
+  await screen.findByText('Lokal gesperrt')
+  await act(async()=>click('Entsperren'))
+  expect(write).toHaveBeenCalledExactlyOnceWith(user.me,{type:'suspend',id:'max',blocked:false})
+})
+
+test('Alle Konten zeigt externe Konten für Admin-Einladungen und blendet anonymisierte Profile aus',async()=>{
+  const user=multiSession()
+  user.me.is_developer=true
+  user.profiles[1].member=true
+  user.profiles.push({id:'deleted',name:'Anonymisiert',email:'archive@deleted.invalid',blocked:true,role:'student'})
+  start('/?seite=admin&id=konten',user)
+  await screen.findByText('Benutzerkonten')
+  expect(screen.queryByText('Max Keller')).toBeNull()
+  fireEvent.click(screen.getByLabelText(/Alle Konten/))
+  expect(screen.queryByText('Anonymisiert')).toBeNull()
+  expect(screen.queryByLabelText('Rolle von Max Keller')).toBeNull()
+  click('Als Admin einladen')
+  expect(screen.getByRole('dialog').textContent).toContain('Max Keller')
+  expect(write).not.toHaveBeenCalled()
+  await act(async()=>click('Bestätigen'))
+  expect(write).toHaveBeenCalledExactlyOnceWith(user.me,{
+    type:'invite',org:'a',role:'admin',name:'Max Keller',email:'max@demo.test'
+  })
+})
+
+test('Admin erfasst die Rückgabe einer entfernten Person getrennt von der Kontrolle',async()=>{
+  const user=multiSession()
+  user.profiles=user.profiles.filter(p=>p.id!=='max')
+  user.loans[0].borrower='Max Keller'
+  start('/?seite=admin',user)
+  await screen.findByText('Admin-Dashboard')
+  click('Ausleihen 1')
+  click('Rückgabe erfassen')
+  expect(screen.getByRole('dialog').textContent).toMatch(/LAP-002.*Max Keller/)
+  click('Abbrechen')
+  expect(write).not.toHaveBeenCalled()
+  click('Rückgabe erfassen')
+  load.mockResolvedValue({...user,loans:[{...user.loans[0],returned:new Date().toISOString()}]})
+  await act(async()=>click('Bestätigen'))
+  expect(write).toHaveBeenCalledExactlyOnceWith(user.me,{type:'adminReturn',device:'LAP-002',id:'initial'})
+  click('Kontrollen 1')
+  await act(async()=>click('Kontrolle bestätigen'))
+  expect(write).toHaveBeenLastCalledWith(user.me,{type:'check',id:'initial'})
+})
+
+test('Ein Rollenwechsel in einem anderen Tab verwirft den offenen Entwurf',async()=>{
+  const user=multiSession()
+  user.profiles[0].member=true
+  start('/?seite=admin&id=konten',user)
+  const select=await screen.findByLabelText('Rolle von Max Keller')
+  fireEvent.change(select,{target:{value:'office'}})
+  expect(screen.getByText('Speichern')).toBeTruthy()
+  load.mockResolvedValue({...user,me:{...user.me,role:'student'}})
+  await act(async()=>fireEvent(window,new Event('focus')))
+  expect(screen.queryByText('Speichern')).toBeNull()
+  expect(screen.queryByText('Admin-Dashboard')).toBeNull()
+  expect(write).not.toHaveBeenCalled()
+})

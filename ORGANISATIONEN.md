@@ -42,7 +42,7 @@ Für eine bestehende Testinstallation nach den sieben bisherigen Migrationen zue
 
 ## Prüfung
 
-- `npm test` testet React, API und die Admin-Funktion. PGlite führt die Migrationen, das Importverfahren mit Beispieldaten und `supabase/tests/access.sql` lokal aus.
+- `npm test` führt alle App-Tests inklusive Chrome aus. `npm run test:unit` prüft unter anderem React, API und die Admin-Funktion. PGlite führt die Migrationen, das Importverfahren mit Beispieldaten und `supabase/tests/access.sql` lokal aus.
 - `npm run test:organisations` baut die echte Oberfläche mit einer Testadresse. Chrome nutzt lokale PostgreSQL-Regeln mit simuliertem Auth- und Edge-Transport. Das mobile Bildschirmfoto liegt unter `.cache/organisation-mobile.png`.
-- Für den separaten Demo-Browsertest zuerst mit `VITE_DEMO=true` den Befehl `npm run build` ausführen, danach `npm run test:browser`.
+- `npm run test:browser` startet den separaten Demo-Browsertest. `npm run test:e2e` führt beide Browser-Suiten aus. Ein vorheriger Build ist nicht erforderlich.
 - Im isolierten Supabase-Projekt mit getrennten Konten die Einladung samt Passwort, Annahme und Ablehnung, externe Mail-Sperre, Rollenwechsel, Sperre, Entfernung, Stornierung und Rückgabekontrolle prüfen. Zwei parallele Ausleihen desselben Geräts müssen genau einen Erfolg liefern. Gleichlautende IDs in verschiedenen Organisationen dürfen sich nicht blockieren.

@@ -219,7 +219,8 @@ function localTime(ms:number) {
 }
 export function Reservations({data,run,disabled,initial}:Controls & {initial:string}){
   const items=data.devices.filter(d=>d.active)
-  const [device,setDevice]=useState(initial||items[0]?.id||'')
+  const [selectedId,setSelectedId]=useState(initial||items[0]?.id||'')
+  const device=items.some(d=>d.id===selectedId)?selectedId:''
   const [start]=useState(()=>Math.ceil((Date.now()+60000)/900000)*900000)
   const [cancelId,setCancelId]=useState<string|null>(null)
   const list=data.reservations.filter(r=>!r.cancelled_at && Date.parse(r.ends)>Date.now() &&
@@ -230,9 +231,13 @@ export function Reservations({data,run,disabled,initial}:Controls & {initial:str
   return <section className="narrow stack"><h1>Reservationen</h1>
     <form className="stack panel" onSubmit={e=>{
       const v=field(e)
+      if(disabled||!device) return
       run({type:'reserve',device,starts:new Date(v('starts')).toISOString(),ends:new Date(v('ends')).toISOString()},'Reservation gespeichert')
     }}>
-      <label>Gerät<select value={device} onChange={e=>setDevice(e.target.value)} required>{items.map(d=><option key={d.id} value={d.id}>{d.name} · {d.id}</option>)}</select></label>
+      <label>Gerät<select value={device} onChange={e=>setSelectedId(e.target.value)} required>
+        {!device&&items.length>0&&<option value="" disabled>Gerät neu auswählen</option>}
+        {items.map(d=><option key={d.id} value={d.id}>{d.name} · {d.id}</option>)}
+      </select></label>
       <label>Von<input name="starts" type="datetime-local" defaultValue={localTime(start)} required/></label>
       <label>Bis<input name="ends" type="datetime-local" defaultValue={localTime(start+3600000)} required/></label>
       <small>Ortszeit deines Geräts ({Intl.DateTimeFormat().resolvedOptions().timeZone})</small>

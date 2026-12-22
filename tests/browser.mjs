@@ -1,53 +1,255 @@
-// Run against a local production build with VITE_DEMO=true and a locally installed Chrome.
-import { preview } from 'vite'
-import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
+import { scenario } from './browser-setup.mjs'
+import { demoPassword } from '../src/demo.ts'
 
-const server = await preview({preview:{host:'127.0.0.1',port:4173,strictPort:true,open:false}})
-let browser
-try {
-  browser = await chromium.launch({channel:'chrome'})
-  const context = await browser.newContext({viewport:{width:390,height:844}})
-  const page = await context.newPage()
-  const origin = 'http://127.0.0.1:4173'
-  page.setDefaultTimeout(10000)
-  const click = text=>page.getByText(text,{exact:true}).filter({visible:true}).first().click()
-  const success = async text=>{
-    await page.getByRole('status').filter({hasText:text}).waitFor()
-    assert.equal(await page.getByRole('dialog').count(),0)
-  }
-  const switchTo = async name=>{
-    await page.locator('.profile').click()
-    await click(name)
-  }
-  const violations = []
-  page.on('console', message=>{
-    if (/content security policy/i.test(message.text())) violations.push(message.text())
-  })
-  const response = await page.goto(origin)
-  assert.equal(await response.headerValue('x-frame-options'),'DENY')
-  assert.ok(await response.headerValue('content-security-policy'))
+scenario('Präsentationslink startet nach Abmeldung frisch und wird beim Neuladen nicht wiederholt', async ({ page, switchTo, origin }) => {
+  await switchTo('Abmelden')
+  await page.evaluate(() => localStorage.setItem('material-demo-v1', '{}'))
+  await page.goto('/?praesentation=1')
   await page.getByText('Hallo, Max!').waitFor()
-  assert.match(await page.locator('.profile').textContent(),/Demomodus/)
-  await page.evaluate(async()=>{await navigator.serviceWorker.ready})
+  assert.equal(page.url(), origin + '/')
+  await switchTo('Abmelden')
+  await page.reload()
+  await page.getByLabel('E-Mail').waitFor()
+})
+
+async function login(page, email, password = demoPassword) {
+  await page.getByLabel('E-Mail').fill(email)
+  await page.getByLabel('Passwort', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
+}
+
+scenario('Gerätelink bleibt bei falschem Passwort und nach der Anmeldung erhalten', async ({ page, success, switchTo, click, origin, row }) => {
+  await switchTo('Abmelden')
+  const link = origin + '/?org=demo&geraet=CAM-001'
+  await page.goto(link)
+  await login(page, 'max@demo.test', 'falsch')
+  await page.getByRole('alert').filter({ hasText: 'E-Mail oder Passwort stimmt nicht' }).waitFor()
+  await click('Verstanden')
+  assert.equal(page.url(), link)
+  await login(page, 'max@demo.test')
+  await page.getByRole('heading', { name: 'Canon EOS R6' }).waitFor()
+  assert.equal(page.url(), link)
+  await click('Jetzt ausleihen')
+  await success('Ausleihe erfolgreich')
+  await click('Ausleihen')
+  await page.reload()
+  await row('CAM-001').getByText('Zurückgeben').waitFor()
+  await switchTo('Abmelden')
+  await page.reload()
+  await page.getByRole('heading', { name: 'Anmelden' }).waitFor()
+  assert.equal(await row('CAM-001').count(), 0)
+})
+
+scenario('Lernende haben auch über Direktlinks keinen Zugriff auf Verwaltung und Reservationen', async ({ page }) => {
+  for (const path of ['admin', 'reservationen']) {
+    await page.goto('/?seite=' + path)
+    await page.getByRole('heading', { name: 'Hallo, Max!' }).waitFor()
+    assert.equal(await page.getByRole('heading', { name: /Admin-Dashboard|Reservationen/ }).count(), 0)
+    assert.equal(await page.getByRole('button', { name: /Admin|Planen|Jetzt reservieren|Gerät erfassen/ }).count(), 0)
+  }
+  await page.goto('/?org=demo&geraet=CAM-001')
+  await page.getByText('Jetzt ausleihen').waitFor()
+  assert.equal(await page.getByText('Zeitraum reservieren').count(), 0)
+})
+
+scenario('Gesperrtes Demokonto kann sich erst nach der Entsperrung wieder anmelden', async ({ page, success, switchTo, click, row }) => {
+  const account = row('lea@demo.test')
+  async function changeStatus(action) {
+    await click('Admin')
+    await page.getByRole('button', { name: /^Konten / }).click()
+    await account.getByRole('button', { name: action, exact: true }).click()
+    await success(action === 'Sperren' ? 'Konto gesperrt' : 'Konto entsperrt')
+    assert.equal(await account.getByText(/Gesperrt/).isVisible(), action === 'Sperren')
+    await switchTo('Abmelden')
+  }
+  await switchTo('Anika Frei · Admin')
+  await changeStatus('Sperren')
+  await login(page, 'lea@demo.test')
+  await page.getByRole('alert').filter({ hasText: /gesperrt/ }).waitFor()
+  await click('Verstanden')
+  await login(page, 'anika@demo.test')
+  await changeStatus('Entsperren')
+  await login(page, 'lea@demo.test')
+  await page.getByRole('heading', { name: 'Hallo, Lea!' }).waitFor()
+  await click('Planen')
+  await page.getByRole('heading', { name: 'Reservationen', exact: true }).waitFor()
+})
+
+scenario('Scanner weist fremde Links ab und öffnet eine manuelle ID ohne Kamerazugriff', async ({ page, click, origin }) => {
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Verweigert', 'NotAllowedError') }
+  })
+  await click('Scannen')
+  await page.getByText(/Kamera nicht verfügbar/).waitFor()
+  const input = page.getByLabel('Geräte-ID manuell eingeben')
+  await input.fill('https://fremd.example/?org=demo&geraet=CAM-001')
+  await click('Gerät öffnen')
+  await page.getByRole('alert').filter({ hasText: /Ungültiges oder veraltetes Etikett/ }).waitFor()
+  await input.fill('  cam-001  ')
+  await click('Gerät öffnen')
+  await page.getByText('Jetzt ausleihen').waitFor()
+  assert.equal(page.url(), origin + '/?org=demo&geraet=CAM-001')
+  await page.goBack()
+  await page.getByRole('heading', { name: 'QR-Code scannen' }).waitFor()
+})
+
+scenario('Reservationen verkürzen die Frist, verhindern Überschneidungen und wechseln am Endzeitpunkt', async ({ page, success, switchTo, click }) => {
+  const camera = '/?org=demo&geraet=CAM-001'
+  const local = time => '2030-02-04T' + time
+  const setTime = time => page.clock.setFixedTime(new Date(local(time) + ':00+01:00'))
+  async function reserve(from, to) {
+    assert.equal(await page.getByRole('combobox', { name: 'Gerät' }).inputValue(), 'CAM-001')
+    await page.getByLabel('Von').fill(local(from))
+    await page.getByLabel('Bis').fill(local(to))
+    await click('Jetzt reservieren')
+  }
+
+  await setTime('09:00')
+  await switchTo('Anika Frei · Admin')
+  await page.goto(camera)
+  await click('Zeitraum reservieren')
+  await reserve('11:00', '12:00')
+  await success('Reservation gespeichert')
+  await switchTo('Max Keller · Lernende')
+  await page.goto(camera)
+  await click('Jetzt ausleihen')
+  await success('Ausleihe erfolgreich')
+  await click('Ausleihen')
+  await page.getByText(/Rückgabe bis .*11:00/).waitFor()
+
+  await switchTo('Lea Meier · Geschäftsstelle')
+  await page.goto(camera)
+  await click('Zeitraum reservieren')
+  await reserve('10:00', '11:30')
+  await page.getByRole('alert').filter({ hasText: /bereits reserviert/ }).waitFor()
+  await click('Verstanden')
+  await reserve('10:00', '11:00')
+  await success('Reservation gespeichert')
+  await page.getByText('CAM-001 · Für dich reserviert').waitFor()
+  await page.getByText('CAM-001 · Belegt').waitFor()
+  await click('Stornieren')
+  await click('Jetzt stornieren')
+  await success('Reservation storniert')
+  assert.equal(await page.getByRole('button', { name: 'Stornieren' }).count(), 0)
+  await reserve('10:00', '11:00')
+  await success('Reservation gespeichert')
+  await switchTo('Max Keller · Lernende')
+  await page.goto(camera)
+  await page.getByText(/Rückgabe bis .*10:00/).waitFor()
+
+  // Auch zu Beginn der Reservation muss Max das Gerät selbst zurückgeben.
+  await setTime('10:00')
+  await page.reload()
+  await page.getByText('Bei dir').waitFor()
+  await click('Zurückgeben')
+  await click('Ja, zurückgeben')
+  await success('Rückgabe erfolgreich')
+  await page.getByText('Reserviert', { exact: true }).waitFor()
+  assert.equal(await page.getByText('Jetzt ausleihen').count(), 0)
+  await switchTo('Lea Meier · Geschäftsstelle')
+  await page.goto(camera)
+  await page.getByText('Für dich reserviert', { exact: true }).waitFor()
+  await click('Jetzt ausleihen')
+  await success('Ausleihe erfolgreich')
+  await click('Ausleihen')
+  await page.getByText(/Rückgabe bis .*11:00/).waitFor()
+  await click('Zurückgeben')
+  await click('Ja, zurückgeben')
+  await success('Rückgabe erfolgreich')
+  await setTime('11:00')
+  await page.goto(camera)
+  await page.getByText('Reserviert', { exact: true }).waitFor()
+  assert.equal(await page.getByText('Jetzt ausleihen').count(), 0)
+  await switchTo('Anika Frei · Admin')
+  await page.goto(camera)
+  await page.getByText('Für dich reserviert', { exact: true }).waitFor()
+  await click('Jetzt ausleihen')
+  await success('Ausleihe erfolgreich')
+})
+
+scenario('Zwei Demo-Tabs im selben Konto können dieselbe Kamera nur einmal ausleihen', async ({ page, success, context, click, row }) => {
+  const tabs = [page, await context.newPage()]
+  await Promise.all(tabs.map(tab => tab.goto('/?org=demo&geraet=CAM-001')))
+
+  // Den ersten Schreibzugriff anhalten, während der zweite Tab dasselbe Gerät anfragt.
+  const gate = await context.newPage()
+  await gate.goto('/')
+  const lockName = 'material-demo-v1'
+  await gate.evaluate(name => {
+    void navigator.locks.request(name, () => new Promise(() => {}))
+  }, lockName)
+  await gate.waitForFunction(async name => (await navigator.locks.query()).held.some(lock => lock.name === name), lockName)
+  await click('Jetzt ausleihen')
+  await gate.waitForFunction(async name => {
+    const { pending } = await navigator.locks.query()
+    return pending.some(lock => lock.name === name)
+  }, lockName)
+  await tabs[1].getByRole('button', { name: 'Jetzt ausleihen' }).click()
+  await tabs[1].getByRole('alert').filter({ hasText: /in einem anderen Tab ausgeliehen/ }).waitFor()
+  await gate.close()
+  await success('Ausleihe erfolgreich')
+  await tabs[1].getByRole('dialog', { name: 'Hinweis' }).waitFor()
+  await page.goto('/?seite=ausleihen')
+  await page.getByRole('heading', { name: 'Meine Ausleihen' }).waitFor()
+  assert.equal(await row('CAM-001').count(), 1)
+  await click('Start')
+  await page.getByRole('button', { name: /^Verfügbar \(/ }).click()
+  await page.getByText('MIC-003', { exact: true }).waitFor()
+  assert.equal(await page.getByText('CAM-001', { exact: true }).count(), 0)
+})
+
+scenario('Kontrolle einer Rückgabe lässt die neue Ausleihe desselben Geräts bestehen', async ({ page, success, switchTo, click, row }) => {
+  await page.goto('/?org=demo&geraet=LAP-002')
+  await click('Zurückgeben')
+  await click('Abbrechen')
+  await page.reload()
+  await click('Zurückgeben')
+  await click('Ja, zurückgeben')
+  await success('Rückgabe erfolgreich')
+  await switchTo('Lea Meier · Geschäftsstelle')
+  await page.goto('/?org=demo&geraet=LAP-002')
+  await click('Jetzt ausleihen')
+  await success('Ausleihe erfolgreich')
+  await click('Ausleihen')
   await switchTo('Anika Frei · Admin')
   await click('Admin')
-  await page.evaluate(() => document.fonts.ready)
-  for (const width of [1280, 390, 360]) {
-    await page.setViewportSize({ width, height: 844 })
-    const rows = await page.locator('.row').evaluateAll(elements => elements.map(row =>
-      Array.from(row.querySelectorAll('button'), button => button.getBoundingClientRect().toJSON())
-    ))
-    assert.ok(rows.length > 1)
-    for (const [edit, qr, remove] of rows) {
-      assert.equal(remove.right, rows[0][2].right)
-      assert.ok(qr.left - edit.right >= 8 && remove.left - qr.right >= 8)
-      assert.equal(edit.top + edit.height / 2, remove.top + remove.height / 2)
-      assert.equal(qr.top + qr.height / 2, remove.top + remove.height / 2)
-    }
-  }
-  await page.setViewportSize({ width: 390, height: 844 })
+  await click('Kontrollen 1')
+  const laptop = row('LAP-002')
+  await laptop.getByText(/Max Keller/).waitFor()
+  await click('Kontrolle bestätigen')
+  await success('Rückgabe kontrolliert')
+  await page.getByText('Keine offenen Einträge.').waitFor()
+  await click('Ausleihen 1')
+  await laptop.getByText(/Lea Meier/).waitFor()
+  await switchTo('Lea Meier · Geschäftsstelle')
+  await page.goto('/?org=demo&geraet=LAP-002')
+  await page.getByText('Bei dir').waitFor()
+})
+
+scenario('Deaktiviertes Gerät verschwindet aus dem Bestand für Lernende und bleibt rückgabefähig', async ({ page, success, switchTo, click, row }) => {
+  await switchTo('Anika Frei · Admin')
+  await click('Admin')
+  await row('LAP-002').getByText('Bearbeiten').click()
+  await page.getByLabel('Zur Ausleihe freigegeben').uncheck()
+  await click('Speichern')
+  await success('Gerät gespeichert')
+  await switchTo('Max Keller · Lernende')
+  await page.getByRole('heading', { name: 'Hallo, Max!' }).waitFor()
+  assert.equal(await page.getByText('LAP-002', { exact: true }).count(), 0)
+  await click('Ausleihen')
+  await row('LAP-002').getByText('Zurückgeben').click()
+  await click('Ja, zurückgeben')
+  await success('Rückgabe erfolgreich')
+  await page.getByText('Du hast aktuell keine Geräte ausgeliehen.').waitFor()
+  await page.goto('/?org=demo&geraet=LAP-002')
+  await page.getByText('Inaktiv').waitFor()
+  assert.equal(await page.getByText('Jetzt ausleihen').count(), 0)
+})
+
+scenario('Geräte erfassen, Kategoriebilder wechseln und nur unbenutzte Geräte löschen', async ({ page, success, switchTo, click, dialog }) => {
+  await switchTo('Anika Frei · Admin')
+  await click('Admin')
   await click('Gerät erfassen')
   const category = page.getByLabel('Kategorie')
   const categories = {camera:'Kamera',lens:'Objektiv',drone:'Drohne',laptop:'Laptop',mic:'Mikrofon',headphones:'Kopfhörer',tripod:'Stativ'}
@@ -71,8 +273,6 @@ try {
   await click('Speichern')
   await success('Gerät gespeichert')
   await saved.locator('img[src="/devices/drone.webp"]').evaluate(img=>img.decode())
-  console.log('Kategoriebilder, Speichern und Kategoriewechsel erfolgreich.')
-  const dialog=page.getByRole('dialog')
   await saved.getByText('Löschen').click()
   await dialog.getByText('Testgerät').waitFor()
   await dialog.getByText('TEST-001').waitFor()
@@ -88,9 +288,31 @@ try {
   assert.equal(await page.getByLabel('Geräte-ID').inputValue(),'LAP-002')
   await dialog.getByRole('button',{name:'Schliessen'}).click()
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-  console.log('Gerätelöschung, Abbrechen und Schutz der Ausleihen erfolgreich.')
+})
+
+scenario('Geräteaktionen sind rechtsbündig, vertikal zentriert und voneinander getrennt', async ({ page, switchTo, click }) => {
+  await switchTo('Anika Frei · Admin')
+  await click('Admin')
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [1280, 390, 360]) {
+    await page.setViewportSize({ width, height: 844 })
+    const rows = await page.locator('.row').evaluateAll(elements => elements.map(row =>
+      Array.from(row.querySelectorAll('button'), button => button.getBoundingClientRect().toJSON())
+    ))
+    assert.ok(rows.length > 1)
+    for (const [edit, qr, remove] of rows) {
+      assert.equal(remove.right, rows[0][2].right)
+      assert.ok(qr.left - edit.right >= 8 && remove.left - qr.right >= 8)
+      assert.equal(edit.top + edit.height / 2, remove.top + remove.height / 2)
+      assert.equal(qr.top + qr.height / 2, remove.top + remove.height / 2)
+    }
+  }
+})
+
+scenario('Admin kann Demokonten anlegen und nur Konten ohne Historie löschen', async ({ page, success, switchTo, click, row }) => {
+  await switchTo('Anika Frei · Admin')
+  await click('Admin')
   await page.getByRole('button',{name:/Konten/}).click()
-  const row = email=>page.locator('.row').filter({hasText:email})
   assert.equal(await page.getByText('Testkonto',{exact:true}).count(),0)
   assert.equal(await row('dev@demo.test').count(),0)
   assert.equal(await row('anika@demo.test').getByText('Löschen').count(),0)
@@ -113,9 +335,12 @@ try {
   await click('Endgültig löschen')
   await page.getByRole('alert').filter({hasText:/sperren/}).waitFor()
   await click('Verstanden')
-  await page.getByRole('button',{name:/Bestand/}).click()
-  console.log('Kontolöschung, Abbrechen und Schutz der Ausleihen erfolgreich.')
-  await page.locator('.row').filter({hasText:'CAM-001'}).getByText('QR-Code').click()
+})
+
+scenario('QR-Etikett über ZXing scannen und beide Rückgaben im Admin-Dashboard nachweisen', async ({ page, success, switchTo, click, origin, row }) => {
+  await switchTo('Anika Frei · Admin')
+  await click('Admin')
+  await row('CAM-001').getByText('QR-Code').click()
   const label = page.locator('.label img')
   await label.waitFor()
   assert.equal(await page.locator('dialog a').getAttribute('href'),origin+'/?org=demo&geraet=CAM-001')
@@ -139,51 +364,14 @@ try {
     }
   },qr)
   await installCamera()
-  await page.locator('dialog .icon').click()
-  for(const [role,label,reserve,admin] of [
-    ['student','Test-Lernende',false,false],
-    ['office','Test-Geschäftsstelle',true,false],
-    ['admin','Test-Admin',true,true]
-  ]){
-    assert.equal(await page.getByText(/Sam Weber|dev@demo.test/).count(),0)
-    // Exercise existing test roles without granting a Developer login.
-    await page.evaluate(({role,label})=>{
-      const key='material-demo-v1'
-      const db=JSON.parse(localStorage.getItem(key))
-      db.profiles.push({id:'test-'+role,name:label,email:role+'@demo.example.test',role,is_test:true,blocked:false})
-      localStorage.setItem(key,JSON.stringify(db))
-    },{role,label})
-    if (admin) await switchTo('Anika Frei · Admin')
-    let editor
-    if (admin) {
-      editor = await context.newPage()
-      await editor.goto(origin+'/?seite=admin')
-      await editor.locator('.row').filter({ hasText: 'CAM-001' }).getByText('Bearbeiten').click()
-      await editor.getByLabel('Beschreibung').fill('Interne Angaben')
-    }
-    await switchTo(label)
-    await page.locator('.test-banner').filter({hasText:label}).waitFor()
-    assert.equal(await page.locator('nav').getByRole('button',{name:'Admin'}).isVisible(),admin)
-    assert.equal(await page.locator('nav').getByText('Planen').isVisible(),reserve)
-    if(admin){
-      await editor.locator('.test-banner').filter({ hasText: 'Test-Admin' }).waitFor()
-      assert.equal(await editor.getByRole('dialog').count(), 0)
-      assert.equal(await editor.getByLabel('Beschreibung').count(), 0)
-      await editor.close()
-      await click('Admin')
-      await page.getByRole('button',{name:/Konten/}).click()
-      assert.equal(await page.getByText('Testkonto',{exact:true}).count(),0)
-      assert.equal(await row('dev@demo.test').count(),0)
-    }
-  }
-  console.log('Testanmeldung und Navigation für alle drei Rollen erfolgreich.')
+  await click('Schliessen')
   await switchTo('Max Keller · Lernende')
   await click('Scannen')
   await click('Jetzt ausleihen')
   assert.equal(page.url(),origin+'/?org=demo&geraet=CAM-001')
   await success('Ausleihe erfolgreich')
   await click('Ausleihen')
-  await page.locator('.row').filter({hasText:'CAM-001'}).getByText('Zurückgeben').click()
+  await row('CAM-001').getByText('Zurückgeben').click()
   await click('Ja, zurückgeben')
   await success('Rückgabe erfolgreich')
   await page.goto(origin+'/?org=demo&geraet=CAM-001')
@@ -194,17 +382,105 @@ try {
   await click('Zurückgeben')
   await click('Ja, zurückgeben')
   await success('Rückgabe erfolgreich')
+  await switchTo('Anika Frei · Admin')
+  await click('Admin')
+  await click('Kontrollen 2')
+  assert.equal(await row('CAM-001').getByText(/Max Keller/).count(), 2)
+})
+
+scenario('Offline-Start über Gerätelink sperrt Buchungen bis zur Wiederverbindung', async ({ page, success, context, click }) => {
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
   await context.setOffline(true)
-  await page.reload()
+  const response = await page.goto('/?org=demo&geraet=CAM-001')
+  assert.ok(response.fromServiceWorker())
   await page.getByText(/Offline ·/).waitFor()
-  assert.deepEqual(violations,[])
+  await page.getByRole('heading', { name: 'Canon EOS R6' }).waitFor()
   assert.ok(await page.getByText('Jetzt ausleihen').isDisabled())
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-  console.log('QR-Etikett, ZXing, beide Rückgaben und Offline-Start erfolgreich.')
-} finally {
-  await browser?.close()
-  const closed=once(server.httpServer,'close')
-  server.httpServer.close()
-  server.httpServer.closeAllConnections()
-  await closed
-}
+  await context.setOffline(false)
+  await page.getByText(/Offline ·/).waitFor({ state: 'hidden' })
+  await click('Jetzt ausleihen')
+  await success('Ausleihe erfolgreich')
+})
+
+scenario('Alte Developer-Sitzungen und Anmeldedaten sind gesperrt', async ({ page }) => {
+  await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('material-demo-v1'))
+    db.profiles.push({ id:'dev', role:'admin', is_developer:true, email:'dev@demo.test', name:'Sam Weber' })
+    db.profiles.push({ id:'extra', role:'admin', is_developer:true, email:'extra@demo.test', name:'Extra' })
+    localStorage.setItem('material-demo-v1', JSON.stringify(db))
+    localStorage.setItem('material-demo-v1-login', 'dev')
+  })
+  await page.reload()
+  await page.getByLabel('E-Mail').waitFor()
+  assert.equal(await page.getByText(/Developer|dev@demo.test|extra@demo.test/).count(),0)
+  await login(page,'dev@demo.test')
+  await page.getByRole('alert').filter({ hasText:'E-Mail oder Passwort stimmt nicht' }).waitFor()
+})
+
+scenario('Kontowechsel im zweiten Tab verwirft den offenen Geräteeditor', async ({ context, switchTo }) => {
+  await switchTo('Anika Frei · Admin')
+  const editor = await context.newPage()
+  await editor.goto('/?seite=admin')
+  await editor.locator('.row').filter({ hasText: 'CAM-001' }).getByText('Bearbeiten').click()
+  await editor.getByLabel('Beschreibung').fill('Interne Angaben')
+  await switchTo('Max Keller · Lernende')
+  await editor.getByText('Hallo, Max!').waitFor()
+  assert.equal(await editor.getByRole('dialog').count(), 0)
+  assert.equal(await editor.getByLabel('Beschreibung').count(), 0)
+})
+
+scenario('Beim Wechsel zum Test-Admin wird auch ein offener Admin-Entwurf verworfen', async ({ page, context, switchTo }) => {
+  await switchTo('Anika Frei · Admin')
+  const editor = await context.newPage()
+  await editor.goto('/?seite=admin')
+  await editor.locator('.row').filter({ hasText: 'CAM-001' }).getByText('Bearbeiten').click()
+  await editor.getByLabel('Beschreibung').fill('Interne Angaben')
+  await page.evaluate(() => {
+    const key = 'material-demo-v1'
+    const db = JSON.parse(localStorage.getItem(key))
+    db.profiles.push({ id: 'test-admin', name: 'Test-Admin', email: 'admin@demo.example.test', role: 'admin', is_test: true, blocked: false })
+    localStorage.setItem(key, JSON.stringify(db))
+  })
+  await switchTo('Test-Admin')
+  await editor.locator('.test-banner').filter({ hasText: 'Test-Admin' }).waitFor()
+  assert.equal(await editor.getByRole('dialog').count(), 0)
+  assert.equal(await editor.getByLabel('Beschreibung').count(), 0)
+})
+
+scenario('Testrollen haben passende Rechte und teilen einen getrennten Beispielbestand', async ({ page, success, switchTo, click, row }) => {
+  for(const [role,label,reserve,admin] of [
+    ['student','Test-Lernende',false,false],
+    ['office','Test-Geschäftsstelle',true,false],
+    ['admin','Test-Admin',true,true]
+  ]){
+    // Simulate existing test profiles without exposing Developer tools in the demo.
+    await page.evaluate(({role,label})=>{
+      const key='material-demo-v1'
+      const db=JSON.parse(localStorage.getItem(key))
+      db.profiles.push({id:'test-'+role,name:label,email:role+'@demo.example.test',role,is_test:true,blocked:false})
+      localStorage.setItem(key,JSON.stringify(db))
+    },{role,label})
+    await switchTo(label)
+    await page.locator('.test-banner').filter({hasText:label}).waitFor()
+    assert.equal(await page.locator('nav').getByRole('button',{name:'Admin'}).isVisible(),admin)
+    assert.equal(await page.locator('nav').getByText('Planen').isVisible(),reserve)
+    if (role === 'student') {
+      await page.goto('/?org=demo&geraet=CAM-001')
+      await click('Jetzt ausleihen')
+      await success('Ausleihe erfolgreich')
+      await click('Ausleihen')
+    }
+    if(admin){
+      await click('Admin')
+      await click('Ausleihen 2')
+      await row('CAM-001').getByText(/Test-Lernende/).waitFor()
+      await page.getByRole('button',{name:/Konten/}).click()
+      assert.equal(await page.getByText('Testkonto',{exact:true}).count(),0)
+      assert.equal(await row('dev@demo.test').count(),0)
+    }
+  }
+  await switchTo('Max Keller · Lernende')
+  await page.goto('/?org=demo&geraet=CAM-001')
+  await page.getByText('Verfügbar', { exact: true }).waitFor()
+})

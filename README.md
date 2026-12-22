@@ -161,15 +161,17 @@ npm.cmd run build
 npm.cmd run preview
 ```
 
-`npm test` und `npm run test:unit` führen nach `npm ci` alle Unit- und Komponententests aus. Du brauchst dafür weder Chrome noch ein Supabase-Projekt. Der GitHub-Workflow «App und Betrieb» führt sie vor dem Build aus.
+Nach `npm ci` startet **`npm test`** die komplette App-Prüfung mit Node, Vitest und beiden Chrome-Suiten. Dafür muss Google Chrome installiert sein. Mit `npm run test:unit` laufen Node und Vitest auch ohne Browser. Alle Tests verwenden Beispieldaten und benötigen keinen Supabase-Zugang. Auf GitHub führt «App und Betrieb» die beiden Gruppen getrennt aus. «INP Restore» prüft zusätzlich die Betriebswerkzeuge und die Wiederherstellung der sechs Tabellen in einem temporären PostgreSQL-Cluster.
 
 | Teilbereich | Einzelner Testlauf | Was geprüft wird |
 | --- | --- | --- |
+| [Geräte und Reservationen](tests/unit/manage.test.jsx) | `npx vitest run tests/unit/manage.test.jsx` | Eingaben, Gerätewahl, Sommerzeit, Stornierung |
+| [Oberfläche](tests/unit/ui.test.jsx) | `npx vitest run tests/unit/ui.test.jsx` | Status, Dialoge, organisationsbezogene QR-Etiketten und Scanner |
 | [API](tests/unit/api.test.js) | `npx vitest run tests/unit/api.test.js` | Anmeldung, Sitzungen, Passwortvergabe, Abruf und Buchungen mit simuliertem Supabase-Client |
 | [Einladung](tests/unit/invitation.test.js) | `npx vitest run tests/unit/invitation.test.js` | Passwortänderung mit dem installierten Supabase-Client und simulierten HTTP-Antworten |
 | [Navigation](tests/unit/main.test.jsx) | `npx vitest run tests/unit/main.test.jsx` | Rollen, Gerätelinks, Einladungen und Sitzungswechsel |
 
-Die Node-Tests laufen ohne npm-Installation und prüfen die Demoregeln, QR-Eingaben und die Generierung des Offline-Caches. Für den automatischen Browser-Test mit installiertem Chrome einen Build mit `VITE_DEMO=true` erstellen, den Preview-Server auf Port 4173 vorher beenden und `npm.cmd run test:browser` ausführen. Er speist das erzeugte Etikett als Videostream in ZXing ein. Vor der Veröffentlichung wieder mit `VITE_DEMO=false` bauen.
+`npm run test:node` prüft unter anderem die Demoregeln, die Admin-Funktion, den Offline-Cache und die Migrationen mit PGlite. `npm run test:e2e` startet die [Demo](tests/browser.mjs) und den [Organisationsablauf](tests/organisation-browser.mjs) nacheinander in Chrome. Beide erstellen eigene Builds in `.cache/` und verwenden freie lokale Ports. Einzeln lassen sie sich mit `npm run test:browser` und `npm run test:organisations` starten. Die Kamera erhält das erzeugte Etikett als simulierten Videostream.
 
 Für einen Datenbanktest `supabase/tests/access.sql` in einem isolierten Testprojekt nach der Migration im SQL Editor ausführen. Die Transaktion wird am Ende zurückgerollt. Zusätzlich folgende Abnahme mit realen Sitzungen durchführen.
 

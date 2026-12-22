@@ -1,6 +1,12 @@
 # Materialausleihe · Prüfprotokoll und Betrieb
 
-**Stand 17. Dezember 2026.** Dieses Protokoll trennt Datenbank- und Containertests von der noch ausstehenden Abnahme mit echten Endgeräten. Alle Tests verwenden fiktive Daten. Keine Passwörter oder Backups im Repository speichern.
+**Stand 22. Dezember 2026.** Dieses Protokoll trennt Datenbank- und Containertests von der noch ausstehenden Abnahme mit echten Endgeräten. Alle Tests verwenden fiktive Daten. Keine Passwörter oder Backups im Repository speichern.
+
+## Organisationsverwaltung am 22. Dezember 2026
+
+Der lokale Gesamtlauf mit `npm test` bestand 49 Node-Tests, 123 Vitest-Tests und 19 Browserprüfungen (18 Demo-Szenarien und ein durchgehender Organisationsablauf). Die fünf zusätzlichen Python-Tests für Monitoring und Backup bestanden ebenfalls. Die [Testanleitung](README.md#tests-und-abnahme) beschreibt die einzelnen Befehle.
+
+Die Tests prüfen die Organisationssuche, Mitgliedschaften, Rollen, die Bestätigung vor einer Rückgabe und den Schutz der Buchungshistorie. Für ein deaktiviertes Gerät verlangt die Reservationsmaske eine neue Auswahl. QR-Etiketten benötigen die Organisations-ID. Zwei gleichzeitig buchende Demo-Tabs können dasselbe Gerät nur einmal ausleihen. Das Szenario simuliert ein gemeinsames Demokonto. Die Abnahme mit getrennten Auth-Konten und einer echten Kamera steht weiterhin aus.
 
 ## Sicherheitskorrekturen am 18. Dezember 2026
 

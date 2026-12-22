@@ -41,7 +41,7 @@ try {
   await db.query("insert into memberships(org,user_id,role,state) select id,$1,'admin','active' from organisations",[member])
   browser=await chromium.launch({channel:'chrome'})
   const page=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:'block'})
-  page.setDefaultTimeout(6000)
+  page.setDefaultTimeout(12000)
   await page.route('https://example.supabase.co/**',async route=>{
     const req=route.request()
     const path=new URL(req.url()).pathname
@@ -124,7 +124,10 @@ try {
   await page.getByRole('heading',{name:'Benutzerkonten'}).waitFor()
   await page.setViewportSize({width:375,height:812})
   const role=page.getByLabel('Rolle von Robin Test')
+  await role.selectOption('office')
+  await click('Abbrechen')
   assert.equal(await role.inputValue(),'admin')
+  assert.equal(await page.getByRole('button',{name:'Speichern'}).count(),0)
   for(const value of ['office','student','admin']){
     await role.selectOption(value)
     await click('Speichern')

@@ -16,11 +16,12 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/service-worker.mjs",
     "preview": "vite preview",
-    "test": "npm run test:unit",
+    "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "npm run test:node && vitest run",
     "test:node": "node --test tests/*.test.mjs",
     "test:organisations": "node tests/organisation-browser.mjs",
-    "test:browser": "node tests/browser.mjs"
+    "test:browser": "node --test tests/browser.mjs",
+    "test:e2e": "node --test --test-concurrency=1 tests/browser.mjs tests/organisation-browser.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.2.5",

@@ -14,7 +14,11 @@ jobs:
       - name: Abhängigkeiten
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
-      - run: npm test
+      - name: Unit-, Komponenten- und Datenbanktests
+        run: npm run test:unit
+      - name: Demo und Organisationsverwaltung in Chrome
+        if: ${{ !cancelled() }}
+        run: npm run test:e2e
       - run: npm run build
         env:
           VITE_DEMO: 'true'
