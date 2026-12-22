@@ -67,6 +67,12 @@ nav .current:after {content:"";position:absolute;bottom:0;width:100%;height:3px;
 .account-panel button {width:100%;text-align:left;justify-content:flex-start;border-radius:10px;min-height:44px;padding:9px 11px}
 .account-options button {justify-content:space-between}
 .account-options button[aria-current=true] {color:var(--accent);background:var(--bluewash);opacity:1;cursor:default}
+.org-picker {padding-block:15px 12px}
+.org-picker h3 {font-size:17px;color:var(--ink);margin-bottom:11px}
+.org-picker button {font-size:15px;border:1px solid var(--rule)}
+.org-picker button+button {margin-top:6px}
+.org-picker button[aria-current=true] {border-color:#74bcff66}
+.org-picker svg {color:var(--accent)}
 .account-panel button:focus-visible {outline-offset:0}
 .account-panel .sign-out {margin-top:6px;color:var(--soft)}
 @media(hover:hover){

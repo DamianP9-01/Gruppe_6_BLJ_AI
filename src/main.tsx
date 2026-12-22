@@ -259,12 +259,12 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
             <strong>{me.name}</strong><small>{me.email}</small>
             {!activeOrganisation&&<small>{roleLabel(me)}</small>}
           </div>
-          {activeOrganisation&&<div className="account-options" role="group" aria-label="Organisation">
-            <h3>Organisation</h3>
+          {activeOrganisation&&<div className="account-options org-picker" role="group" aria-labelledby="org-heading">
+            <h3 id="org-heading">{data.organisations?.length===1?'Organisation':'Organisation wechseln'}</h3>
             {data.organisations?.map(o=><button key={o.id} aria-current={o.id===me.org}
               disabled={disabled||o.id===me.org} onClick={()=>location.assign('/?org='+encodeURIComponent(o.id))}>
               <span>{o.name}<small>{me.is_developer?'Developer':roleLabel(o)}</small></span>
-              {o.id===me.org&&<Icon name="check" size={18}/>}
+              <Icon name={o.id===me.org?'check':'next'} size={20}/>
             </button>)}
           </div>}
           {demo&&<div className="account-options">

@@ -304,6 +304,7 @@ test('Kontomenü zeigt Organisationen, Rollen und Abmeldung und schliesst per Es
   fireEvent.click(trigger)
   expect(screen.queryByRole('dialog')).toBeNull()
   const menu=within(screen.getByRole('group',{name:'Kontomenü'}))
+  expect(menu.getByRole('heading',{name:'Organisation wechseln'})).toBeTruthy()
   expect(menu.getByRole('button',{name:/Mediamatik.*Admin/}).getAttribute('aria-current')).toBe('true')
   expect(menu.getByRole('button',{name:/Informatik.*Lernende/}).disabled).toBe(false)
   const logout=menu.getByRole('button',{name:'Abmelden'})
@@ -317,4 +318,13 @@ test('Kontomenü zeigt Organisationen, Rollen und Abmeldung und schliesst per Es
   fireEvent.click(trigger)
   fireEvent.click(trigger)
   expect(screen.queryByRole('group',{name:'Kontomenü'})).toBeNull()
+})
+
+test('Bei einer einzigen Organisation verspricht das Menü keinen Wechsel',async()=>{
+  const user=multiSession()
+  user.organisations=user.organisations.slice(0,1)
+  start('/',user)
+  fireEvent.click(await screen.findByRole('button',{name:'Konto und Abmeldung'}))
+  expect(screen.getByRole('heading',{name:'Organisation'})).toBeTruthy()
+  expect(screen.getByRole('button',{name:/Mediamatik.*Admin/}).disabled).toBe(true)
 })
