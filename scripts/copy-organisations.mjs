@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url'
 
 const production='stjuchszfovtijydqmqk'
 const base=['20261217000100','20261217151108','20261218080137','20261218082420','20261218083526','20261218120000']
-const feature=['20261218150000','20261222183240']
+const feature=['20261218150000','20261222183240','20261222185312']
 const tables={
   profiles:'id,name,email,role,blocked,is_developer,is_test',
   devices:'id,name,description,kind,image,active',

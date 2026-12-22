@@ -9,7 +9,7 @@ export function roleLabel(account: Account) {
 }
 
 export function mayManage(actor: Account, target: Account) {
-  return actor.role === 'admin' && (!!actor.is_developer || (!target.is_developer && !target.is_test))
+  return actor.role === 'admin' && (!!actor.is_developer || (target.role !== 'admin' && !target.is_developer && !target.is_test))
 }
 
 export const testDomain = '@demo.example.test'

@@ -1,4 +1,5 @@
 // Loaded exclusively by the loopback test server.
+import {roles} from '../src/model.ts'
 import {demoWrite,testLoad} from '../src/demo.ts'
 
 export const demo=false
@@ -13,17 +14,11 @@ select.onchange=()=>{
   sessionStorage.setItem(login,select.value)
   location.assign('/')
 }
-const names={
-  'dev@example.test':'Developer',
-  'anika@demo.test':'Admin · Mediamatik',
-  'lea@demo.test':'Geschäftsstelle',
-  'max@demo.test':'Lernender · Mediamatik'
-}
 function update(accounts){
-  select.replaceChildren(...accounts.map(({email,name})=>new Option(names[email]?name+' · '+names[email]:name+' · '+email,email)))
+  select.replaceChildren(...accounts.map(({email,name,role})=>new Option(name+' · '+(roles[role]??role??email),email)))
   select.value=current()
 }
-update(Object.keys(names).map(email=>({email,name:email.split('@')[0]})))
+update([{email:'dev@example.test',name:'Test Developer'},...['anika','lea','max'].map(name=>({email:name+'@demo.test',name}))])
 async function request(fields){
   const response=await fetch('/local-test',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({email:current(),...fields})})

@@ -40,6 +40,16 @@ Deno.serve(async req => {
         .eq('org',a.org).eq('user_id',user.id).single()
       if (member?.role !== 'admin' || member.state !== 'active') return reply(403,'Admin-Rechte erforderlich.')
     }
+    if (a.type === 'changeRole') {
+      if (typeof a.org!=='string' || !a.org || typeof a.id!=='string' || !a.id ||
+          typeof a.role!=='string' || !Object.hasOwn(roles,a.role) ||
+          typeof a.previous!=='string' || !Object.hasOwn(roles,a.previous))
+        return reply(400,'Ungültige Mitgliedschaft oder Rolle.')
+      if (a.id===user.id) return reply(403,'Die eigene Rolle ist geschützt.')
+      if (!actor.is_developer && (a.role==='admin' || a.previous==='admin'))
+        return reply(403,'Nur Developer dürfen Admin-Rechte ändern.')
+      // The database also checks the actual target role atomically.
+    }
     if (a.type === 'createTest') {
       if (!actor.is_developer) return reply(403,'Nur Developer dürfen Testkonten erstellen.')
       if (typeof a.role !== 'string' || !Object.hasOwn(roles,a.role)) return reply(400,'Ungültige Testrolle.')

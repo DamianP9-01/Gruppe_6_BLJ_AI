@@ -83,7 +83,7 @@ export function Organisations({data,run,disabled,choose,members}:Controls & {cho
         {all.length>0&&<button type="button" className="outline" onClick={()=>setAdding(false)}>Abbrechen</button>}
       </div>
     </form>}
-    {all.length>0&&<p>Mit «Wechseln» öffnest du den Gerätebestand. Unter «Mitglieder» kannst du Personen einladen und Admins zuweisen.</p>}
+    {all.length>0&&<p>Mit «Wechseln» öffnest du den Gerätebestand. Unter «Mitglieder» kannst du Personen einladen und Rollen ändern.</p>}
     {search}
     {!list.length&&all.length>0&&<p>Keine passende Organisation gefunden.</p>}
     {list.map(o=>{

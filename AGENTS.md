@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-> **Feature-Branch** · Für `codex/organisationen` gilt [Organisationen in der Materialausleihe](ORGANISATIONEN.md). Testprojekt `elqypmufcmpcjtubzrgf` ist eingerichtet. Import abgeschlossen, nicht erneut ausführen. Nur mit diesem Testprojekt arbeiten. Die folgenden Angaben zur Produktion dokumentieren den bisherigen Stand. Neue QR-Links benötigen eine Organisationskennung. Für die neue Organisationsverwaltung gilt die zusätzliche Migration `20261222183240_organisation_management.sql`. Nur Developer dürfen Organisationen nach Namensbestätigung samt Geräten löschen. Jede Buchungshistorie bleibt geschützt.
+> **Feature-Branch** · Für `codex/organisationen` gilt [Organisationen in der Materialausleihe](ORGANISATIONEN.md). Testprojekt `elqypmufcmpcjtubzrgf` ist eingerichtet. Import abgeschlossen, nicht erneut ausführen. Nur mit diesem Testprojekt arbeiten. Die folgenden Angaben zur Produktion dokumentieren den bisherigen Stand. Neue QR-Links benötigen eine Organisationskennung. Für die neue Organisationsverwaltung gilt die zusätzliche Migration `20261222183240_organisation_management.sql`. Nur Developer dürfen Organisationen nach Namensbestätigung samt Geräten löschen. Jede Buchungshistorie bleibt geschützt. Mit der Migration `20261222185312_membership_roles.sql` ändern Admins die Rollen Lernende und Geschäftsstelle innerhalb ihrer Organisation. Nur Developer dürfen Admin-Rechte vergeben oder entziehen.
 
 ## Einstieg
 

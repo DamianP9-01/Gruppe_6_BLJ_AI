@@ -35,6 +35,10 @@ try {
   await db.exec(`update profiles set role='admin',name='Test Developer',is_developer=true;
     select set_config('request.jwt.claim.sub','${user.id}',false);
     insert into devices(org,id,name,kind) select id,'CAM-001','Canon','camera' from organisations;`)
+  const member=crypto.randomUUID()
+  await db.query('insert into auth.users values ($1,$2)',[member,'member@example.test'])
+  await db.query("update profiles set name='Robin Test' where id=$1",[member])
+  await db.query("insert into memberships(org,user_id,role,state) select id,$1,'admin','active' from organisations",[member])
   browser=await chromium.launch({channel:'chrome'})
   const page=await browser.newPage({viewport:{width:375,height:812},serviceWorkers:'block'})
   page.setDefaultTimeout(6000)
@@ -118,6 +122,19 @@ try {
   }
   await orgCard('Basislehrjahr Mediamatik').getByRole('button',{name:'Mitglieder'}).click()
   await page.getByRole('heading',{name:'Benutzerkonten'}).waitFor()
+  await page.setViewportSize({width:375,height:812})
+  const role=page.getByLabel('Rolle von Robin Test')
+  assert.equal(await role.inputValue(),'admin')
+  for(const value of ['office','student','admin']){
+    await role.selectOption(value)
+    await click('Speichern')
+    await page.getByRole('button',{name:'Speichern'}).waitFor({state:'detached'})
+    assert.equal(await role.inputValue(),value)
+    assert.equal(await page.getByRole('dialog').count(),0)
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    const result=await db.query('select role from memberships where user_id=$1',[member])
+    assert.equal(result.rows[0].role,value)
+  }
   await click('Organisationen verwalten')
   await orgCard('Informatik').getByRole('button',{name:'Wechseln'}).click()
   await page.getByText('Canon R6 · Informatik').waitFor()

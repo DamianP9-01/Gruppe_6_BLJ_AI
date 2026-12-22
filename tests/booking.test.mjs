@@ -160,9 +160,26 @@ test('Loans, inspections and past reservations prevent account deletion',()=>{
   const inspector=db.profiles.at(-1).id
   apply(db,inspector,{type:'check',id:'initial'},time)
   assert.throws(()=>remove('max'),/sperren/)
+  assert.throws(()=>remove(inspector),/nicht gelöscht/)
+  assert.throws(()=>apply(db,'anika',{type:'block',id:inspector,blocked:true}),/nicht geändert/)
+  // Even after a role change, the inspection still protects the former admin.
+  member(db,inspector).role='office'
   assert.throws(()=>remove(inspector),/sperren/)
   assert.equal(db.profiles.length,4)
 })
+test('Demo admins can change regular roles but cannot grant or revoke admin rights',()=>{
+  const db=sample()
+  const change={type:'changeRole',id:'max',role:'office',previous:'student'}
+  apply(db,'anika',change)
+  assert.equal(member(db,'max').role,'office')
+  assert.throws(()=>apply(db,'anika',change))
+  assert.throws(()=>apply(db,'anika',{...change,previous:'office',role:'admin'}))
+  assert.throws(()=>apply(db,'anika',{...change,previous:'office',role:'developer'}))
+  db.profiles.push({...member(db,'anika'),id:'another'})
+  assert.throws(()=>apply(db,'anika',{...change,id:'another',previous:'admin'}))
+  assert.throws(()=>apply(db,'lea',{...change,previous:'office',role:'student'}))
+})
+
 test('Demo rejects Developer accounts, invitations and test provisioning',()=>{
   const db=sample()
   assert.deepEqual(db.profiles.map(p=>p.role),['student','office','admin'])

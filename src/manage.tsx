@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { kinds, kindLabels, roles, roleLabel, mayManage, canCancel, type Device, type Role, type Action, type Snapshot } from './model'
+import { kinds, kindLabels, roles, roleLabel, mayManage, canCancel, type Device, type Profile, type Role, type Action, type Snapshot } from './model'
 import { Icon, date, Deadline, defaultImage, Label, Modal, Picture, Status } from './ui'
 import { demo } from './api'
 
@@ -71,6 +71,25 @@ export function AdminSheet({sheet,...props}:Controls & {sheet:Sheet}){
       {me.is_developer&&<option value="developer">Developer</option>}</select></label>
     <button disabled={props.disabled} className="primary">{simulated?'Demokonto anlegen':'Einladung senden'}</button>
   </form>
+}
+
+function MemberRole({profile,developer,run,disabled}:Pick<Controls,'run'|'disabled'> & {profile:Profile;developer:boolean}){
+  const [role,setRole]=useState(profile.role)
+  const changed=role!==profile.role
+  return <div className="member-role">
+    <label>Rolle
+      <select aria-label={'Rolle von '+profile.name} value={role} disabled={disabled}
+        onChange={e=>setRole(e.target.value as Role)}>
+        {Object.entries(roles).filter(([key])=>key!=='admin'||developer)
+          .map(([key,label])=><option key={key} value={key}>{label}</option>)}
+      </select>
+    </label>
+    {changed&&<div className="member-actions">
+      <button className="primary" disabled={disabled} onClick={()=>
+        run({type:'changeRole',id:profile.id,previous:profile.role,role},'Rolle geändert')}>Speichern</button>
+      <button className="outline" disabled={disabled} onClick={()=>setRole(profile.role)}>Abbrechen</button>
+    </div>}
+  </div>
 }
 
 export function Dashboard({data,run,disabled,show,manageOrganisations,members}:Controls & {show:(s:Sheet)=>void;manageOrganisations:()=>void;members:boolean}){
@@ -150,32 +169,38 @@ export function Dashboard({data,run,disabled,show,manageOrganisations,members}:C
       <input type="checkbox" checked={globalAccounts} onChange={e=>setGlobalAccounts(e.target.checked)}/>
       Alle Konten einschliesslich Testkonten anzeigen
     </label>}
-    {tab===3&&profiles.map(p=><div className="row" key={p.id}><div className="grow"><h3>{p.name}</h3><p>{p.email}</p></div><span>{data.me.org&&!p.member&&!p.is_developer&&!p.is_test?'Kein Mitglied':roleLabel(p)}{p.suspended?' · Lokal gesperrt':''}{p.blocked?' · Gesperrt':''}</span>
-      {data.me.is_developer&&!p.member&&!p.is_test&&!p.is_developer&&!p.blocked&&
-        <button className="outline" disabled={disabled} onClick={()=>setConfirmation({
-          title:'Als Admin einladen?',detail:p.name+' erhält nach Annahme Admin-Rechte in dieser Organisation.',
-          action:{type:'invite',role:'admin',name:p.name,email:p.email,org:data.me.org},message:'Einladung erstellt'
-        })}>Als Admin einladen</button>}
-      {p.member&&p.id!==data.me.id&&(data.me.is_developer||p.role!=='admin')&&<div className="member-actions">
-        {data.me.is_developer&&p.role!=='admin'&&<button className="outline" disabled={disabled}
-          onClick={()=>setConfirmation({title:'Admin zuweisen?',detail:p.name+' erhält Admin-Rechte in dieser Organisation.',
-            action:{type:'promote',id:p.id},message:'Admin zugewiesen'})}>Zum Admin machen</button>}
-        <button className="outline" disabled={disabled} onClick={()=>p.suspended
-          ?run({type:'suspend',id:p.id,blocked:false},'Mitglied entsperrt')
-          :setConfirmation({title:'Mitglied sperren?',detail:p.name+' verliert hier den Zugriff. Offene Reservationen werden storniert. Ausleihen bleiben offen.',
-            action:{type:'suspend',id:p.id,blocked:true},message:'Mitglied gesperrt'})}>{p.suspended?'Entsperren':'Sperren'}</button>
-        <button className="outline danger" disabled={disabled} onClick={()=>setConfirmation({
-          title:'Mitglied entfernen?',detail:p.name+' verlässt diese Organisation. Offene Reservationen werden storniert. Ausleihen bleiben offen.',
-          action:{type:'removeMember',id:p.id},message:'Mitglied entfernt'
-        })}>Entfernen</button>
-      </div>}
-      {(data.me.is_developer||!data.organisations)&&data.me.id!==p.id&&mayManage(data.me,p)&&<div className="member-actions">
-        <button className="outline" disabled={disabled} onClick={()=>data.me.is_developer&&!p.blocked?setConfirmation({
-          title:'Konto global sperren?',detail:p.name+' verliert überall den Zugriff. Alle offenen Reservationen werden storniert.',
-          action:{type:'block',id:p.id,blocked:true},message:'Konto gesperrt'
-        }):run({type:'block',id:p.id,blocked:!p.blocked},p.blocked?'Konto entsperrt':'Konto gesperrt')}>{data.me.is_developer?'Global ':''}{p.blocked?'Entsperren':'Sperren'}</button>
-        <button className="outline danger" disabled={disabled} onClick={()=>setDeleteId(p.id)}>{data.me.is_developer?'Konto löschen':'Löschen'}</button>
-      </div>}</div>)}
+    {tab===3&&profiles.map(p=>{
+      const editable=(p.member||!data.organisations)&&p.id!==data.me.id&&!p.is_developer&&!p.is_test&&mayManage(data.me,p)
+      return <div className="row" key={p.id}>
+        <div className="grow"><h3>{p.name}</h3><p>{p.email}</p>
+          {p.suspended&&<small>Lokal gesperrt</small>}{p.blocked&&<small>Gesperrt</small>}
+        </div>
+        {editable?<MemberRole key={p.role} profile={p} developer={!!data.me.is_developer} run={run} disabled={disabled}/>:
+          <span>{data.me.org&&!p.member&&!p.is_developer&&!p.is_test?'Kein Mitglied':roleLabel(p)}</span>}
+        {data.me.is_developer&&!p.member&&!p.is_test&&!p.is_developer&&!p.blocked&&
+          <button className="outline" disabled={disabled} onClick={()=>setConfirmation({
+            title:'Als Admin einladen?',detail:p.name+' erhält nach Annahme Admin-Rechte in dieser Organisation.',
+            action:{type:'invite',role:'admin',name:p.name,email:p.email,org:data.me.org},message:'Einladung erstellt'
+          })}>Als Admin einladen</button>}
+        {editable&&p.member&&<div className="member-actions">
+          <button className="outline" disabled={disabled} onClick={()=>p.suspended
+            ?run({type:'suspend',id:p.id,blocked:false},'Mitglied entsperrt')
+            :setConfirmation({title:'Mitglied sperren?',detail:p.name+' verliert hier den Zugriff. Offene Reservationen werden storniert. Ausleihen bleiben offen.',
+              action:{type:'suspend',id:p.id,blocked:true},message:'Mitglied gesperrt'})}>{p.suspended?'Entsperren':'Sperren'}</button>
+          <button className="outline danger" disabled={disabled} onClick={()=>setConfirmation({
+            title:'Mitglied entfernen?',detail:p.name+' verlässt diese Organisation. Offene Reservationen werden storniert. Ausleihen bleiben offen.',
+            action:{type:'removeMember',id:p.id},message:'Mitglied entfernt'
+          })}>Entfernen</button>
+        </div>}
+        {(data.me.is_developer||!data.organisations)&&data.me.id!==p.id&&mayManage(data.me,p)&&<div className="member-actions">
+          <button className="outline" disabled={disabled} onClick={()=>data.me.is_developer&&!p.blocked?setConfirmation({
+            title:'Konto global sperren?',detail:p.name+' verliert überall den Zugriff. Alle offenen Reservationen werden storniert.',
+            action:{type:'block',id:p.id,blocked:true},message:'Konto gesperrt'
+          }):run({type:'block',id:p.id,blocked:!p.blocked},p.blocked?'Konto entsperrt':'Konto gesperrt')}>{data.me.is_developer?'Global ':''}{p.blocked?'Entsperren':'Sperren'}</button>
+          <button className="outline danger" disabled={disabled} onClick={()=>setDeleteId(p.id)}>{data.me.is_developer?'Konto löschen':'Löschen'}</button>
+        </div>}
+      </div>
+    })}
     {target&&<Modal title="Konto löschen?" close={cancelDelete}>
       <div><h3>{target.name}</h3><p>{target.email} · {roleLabel(target)}</p></div>
       <p>{target.is_test?'Das Testkonto wird endgültig gelöscht. Die Anmeldung ist danach nicht mehr möglich.':'Das Konto wird endgültig gelöscht. Der Einladungslink wird ungültig. Danach kannst du die Person erneut einladen.'}</p>

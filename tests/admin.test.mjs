@@ -142,3 +142,20 @@ test('Existing accounts receive a membership invitation only within the admin or
     assert.deepEqual(denied.calls,[])
   }
 })
+
+test('Edge restricts granting and revoking admin rights to developers',async()=>{
+  const admin={...developer,is_developer:false}
+  const action={type:'changeRole',id:'existing',org:'a',previous:'student',role:'office'}
+  assert.equal((await request(admin,action)).response.status,200)
+  for(const change of [{role:'admin'},{previous:'admin'}]){
+    assert.equal((await request(admin,{...action,...change})).response.status,403)
+    assert.equal((await request(developer,{...action,...change})).response.status,200)
+  }
+  assert.equal((await request(admin,{...action,org:'b'})).response.status,403)
+  assert.equal((await request(developer,{...action,id:'me'})).response.status,403)
+  for(const change of [{previous:null},{role:'developer'},{org:''},{id:null}]){
+    const result=await request(developer,{...action,...change})
+    assert.equal(result.response.status,400)
+    assert.deepEqual(result.calls,[])
+  }
+})

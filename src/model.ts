@@ -23,7 +23,8 @@ export type Action =
   | { type: 'createOrganisation'; name:string }
   | { type: 'deleteOrganisation'; org:string; name:string; devices:number }
   | { type: 'respond'; org:string; accept:boolean }
-  | { type: 'removeMember' | 'promote'; id:string }
+  | { type: 'removeMember'; id:string }
+  | { type: 'changeRole'; id:string; role:Role; previous:Role }
   | { type: 'suspend'; id:string; blocked:boolean }
   | { type: 'adminReturn'; device:string; id:string }
   | { type: 'borrow' | 'return'; device: string }

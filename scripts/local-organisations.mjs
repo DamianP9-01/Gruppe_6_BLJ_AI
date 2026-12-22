@@ -51,7 +51,10 @@ async function handle(tx,{email,selected,action}){
   await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[actor.id])
   if(!action) {
     const {rows:[{data}]}=await tx.query('select public.inventory($1) as data',[selected])
-    const {rows:accounts}=await tx.query('select email,name from profiles where not blocked order by is_developer desc,name')
+    const {rows:accounts}=await tx.query(`
+      select p.email,p.name,case when p.is_developer then 'Developer' else m.role end as role
+      from profiles p left join memberships m on m.user_id=p.id and m.org=$1 and m.state='active'
+      where not p.blocked order by p.is_developer desc,p.name`,[data.me.org??null])
     return {data,accounts}
   }
   if(actor.is_test) throw Error('Nur Beispieldaten erlaubt.')

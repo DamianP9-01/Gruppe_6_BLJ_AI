@@ -272,7 +272,13 @@ dialog::backdrop {background:#030d19bd;backdrop-filter:blur(5px)}
 }
 
 .invitation {margin-bottom:18px}
+.member-role {display:flex;align-items:center;flex-wrap:wrap;gap:10px;max-width:100%}
+.member-role label {display:flex;align-items:center;gap:10px;color:var(--soft)}
+.member-role select {width:auto;margin:0;min-height:42px;padding:8px 12px;color:var(--ink);cursor:pointer}
+.member-role .primary {font-size:13px;min-height:40px;padding:9px 15px}
 .member-actions {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 @media(max-width:620px){
   .member-actions {justify-content:flex-start}
+  .member-role,.member-role label {width:100%}
+  .member-role select {flex:1}
 }

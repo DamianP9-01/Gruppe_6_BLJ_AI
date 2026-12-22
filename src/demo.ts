@@ -109,6 +109,13 @@ export function apply(db: Inventory, id: string, a: Action, time = Date.now()) {
       db.profiles.splice(index,1)
       break
     }
+    case 'changeRole': {
+      const target=db.profiles.find(p=>p.id===a.id)
+      if (!target || id===a.id || !mayManage(user,target) || target.role!==a.previous ||
+          (a.role!=='student' && a.role!=='office')) throw Error('Rolle kann nicht geändert werden.')
+      target.role=a.role
+      break
+    }
     case 'createOrganisation':
     case 'deleteOrganisation':
       throw Error('Organisationen sind in der Demo nicht verfügbar.')

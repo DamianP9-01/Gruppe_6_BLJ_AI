@@ -378,3 +378,26 @@ test('Suche, aktive Organisation und geschützte Buchungshistorie',async()=>{
   await act(async()=>click('Endgültig löschen'))
   expect(write).toHaveBeenCalledWith(user.me,{type:'deleteOrganisation',org:'t3',name:'Werkstatt 3',devices:0})
 })
+
+test.each([false,true])('Rollenauswahl schützt das eigene Konto und respektiert Developer-Rechte (%s)',async developer=>{
+  const user=multiSession()
+  user.me.is_developer=developer
+  user.profiles[0].member=true
+  user.profiles.push({...user.me,id:'other',name:'Weitere Person',role:'admin',is_developer:false})
+  start('/?seite=admin&id=konten',user)
+  const select=await screen.findByRole('combobox',{name:'Rolle von Max Keller'})
+  expect([...select.options].map(o=>o.value)).toEqual(developer?['student','office','admin']:['student','office'])
+  expect(screen.queryByLabelText('Rolle von Anika Frei')).toBeNull()
+  expect(screen.queryByLabelText('Rolle von Lea Meier')).toBeNull()
+  const other=screen.queryByLabelText('Rolle von Weitere Person')
+  expect(!!other).toBe(developer)
+  fireEvent.change(select,{target:{value:'office'}})
+  expect(write).not.toHaveBeenCalled()
+  click('Abbrechen')
+  expect(select.value).toBe('student')
+  fireEvent.change(developer?other:select,{target:{value:'office'}})
+  await act(async()=>click('Speichern'))
+  expect(write).toHaveBeenCalledWith(user.me,{type:'changeRole',id:developer?'other':'max',role:'office',previous:developer?'admin':'student'})
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('status').textContent).toContain('Rolle geändert')
+})
