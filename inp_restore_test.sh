@@ -32,13 +32,18 @@ done
 psql -X -v ON_ERROR_STOP=1 -f supabase/tests/access.sql
 psql -X -v ON_ERROR_STOP=1 <<'SQL'
 insert into auth.users values ('00000000-0000-4000-a000-000000000011','learner@example.test'),('00000000-0000-4000-a000-000000000012','office@example.test');
-update public.profiles set role='office' where email='office@example.test';
-insert into public.devices(id,name,kind) values ('CAM-001','Testkamera','camera');
+select id as org from public.organisations where name='Basislehrjahr Mediamatik' \gset
+insert into public.memberships(org,user_id,role,state)
+  select :'org',id,case when email='office@example.test' then 'office' else 'student' end,'active'
+  from public.profiles;
+insert into public.devices(org,id,name,kind) values (:'org','CAM-001','Testkamera','camera');
+insert into public.organisations(name) values ('Zweite Organisation') returning id as other_org \gset
+insert into public.devices(org,id,name,kind) values (:'other_org','CAM-001','Andere Kamera','camera');
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-a000-000000000011',false);
-select public.book('{"type":"borrow","device":"CAM-001"}');
+select public.book(jsonb_build_object('org',:'org','type','borrow','device','CAM-001'));
 select set_config('request.jwt.claim.sub','00000000-0000-4000-a000-000000000012',false);
-select public.book(jsonb_build_object('type','reserve','device','CAM-001','starts',now()+interval '1 day','ends',now()+interval '2 days'));
+select public.book(jsonb_build_object('org',:'org','type','reserve','device','CAM-001','starts',now()+interval '1 day','ends',now()+interval '2 days'));
 SQL
 mkdir "$work/exports"
 archive=$(python3 inp_backup.py export "$work/exports")
@@ -46,15 +51,17 @@ python3 inp_backup.py verify "$archive"
 # Recreate only the two synthetic identities in the isolated target.
 psql -X -v ON_ERROR_STOP=1 -d restored <<'SQL'
 begin;
+-- The empty restore fixture already has a generated organisation from the migrations.
+delete from public.organisations where name='Basislehrjahr Mediamatik';
 alter table auth.users disable trigger create_profile;
 insert into auth.users values ('00000000-0000-4000-a000-000000000011','learner@example.test'),('00000000-0000-4000-a000-000000000012','office@example.test');
 alter table auth.users enable trigger create_profile;
 commit;
 SQL
 pg_restore --exit-on-error --single-transaction --data-only --dbname=restored "$archive"
-for t in profiles devices loans reservations; do
+for t in organisations profiles memberships devices loans reservations; do
   for db in fixture restored; do
-    psql -XAt -v ON_ERROR_STOP=1 -d "$db" -c "select row_to_json(x) from public.$t x order by id" > "$work/$db.rows"
+    psql -XAt -v ON_ERROR_STOP=1 -d "$db" -c "select row_to_json(x) from public.$t x order by row_to_json(x)::text" > "$work/$db.rows"
   done
   test -s "$work/fixture.rows"
   cmp "$work/fixture.rows" "$work/restored.rows"

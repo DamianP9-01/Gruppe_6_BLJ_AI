@@ -1,4 +1,4 @@
-"""Data-only export for the four application tables. Never uploads files."""
+"""Data-only export for the application tables. Never uploads files."""
 import hashlib
 import os
 from pathlib import Path
@@ -7,7 +7,7 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 
-TABLES = ('devices', 'profiles', 'loans', 'reservations')
+TABLES = ('organisations', 'profiles', 'memberships', 'devices', 'loans', 'reservations')
 
 def digest(path):
     with path.open('rb') as stream:

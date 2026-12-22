@@ -84,7 +84,7 @@ Vorschlag für den Pilotbetrieb nach Freigabe durch die Schule. Täglich um 20 U
 
 - Vor jeder Migration zusätzlich sichern. Schema und Funktionen aus der versionierten Migration aufbewahren. Der bisherige Export von public allein erfasst weder private noch Auth. Auch inp_archive in derselben Datenbank ersetzt keine unabhängige Sicherung.
 - Mit passenden PostgreSQL-Clientprogrammen, verifizierter TLS-Verbindung und geschützter Passwortdatei arbeiten. Keine Passwörter auf der Befehlszeile. Nur auf dem geschützten Rechner ausführen. PGHOST, PGUSER, PGDATABASE und Serverzertifikat vorab für die Quelle konfigurieren.
-- Beispiel für einen separaten Geräteexport mit synthetischen Daten in einem leeren, geschützten Zielordner. Für einen vollständigen Betrieb zusätzlich die Profile, Ausleihen, Reservationen und dazu passenden Auth-Identitäten mit dem freigegebenen Wiederherstellungsverfahren sichern. Auch die Admin-Funktion und die Konfiguration separat vorhalten.
+- Beispiel für einen separaten Geräteexport mit synthetischen Daten in einem leeren, geschützten Zielordner. Für einen vollständigen Betrieb zusätzlich die Organisationen, Mitgliedschaften, Profile, Ausleihen, Reservationen und dazu passenden Auth-Identitäten mit dem freigegebenen Wiederherstellungsverfahren sichern. Auch die Admin-Funktion und die Konfiguration separat vorhalten.
 
 ```bash
 pg_dump -w -Fc --data-only --table=public.devices --file=geraete.dump
@@ -97,4 +97,4 @@ Für die Probe eine leere, getrennte Zieldatenbank mit angewandter App-Migration
 pg_restore --exit-on-error --single-transaction --data-only --dbname="$TEST_DATABASE" geraete.dump
 ```
 
-Danach IDs, Namen, Gerätetypen und Aktivstatus mit der Quelle vergleichen. Beim vollständigen Test zuerst Auth-Identitäten und die vom Trigger erzeugten Profile abgleichen. Erst dann abhängige Datensätze wiederherstellen. RLS, Login, Rollen und Buchung prüfen. Datum, Archiv, Ergebnis und Wiederherstellungszeit festhalten. Erst nach einer erfolgreichen Probe den geplanten Job aktivieren.
+Im isolierten Wiederherstellungsziel müssen die Organisationen mit den ursprünglichen UUIDs vor den Geräten vorhanden sein. Beim vollständigen Import in ein frisch migriertes, leeres Testziel die automatisch angelegte leere Organisation durch die gesicherte ersetzen. Danach IDs, Namen, Gerätetypen und Aktivstatus mit der Quelle vergleichen. Beim vollständigen Test zuerst Auth-Identitäten und die vom Trigger erzeugten Profile abgleichen. Erst dann abhängige Datensätze wiederherstellen. RLS, Login, Rollen und Buchung prüfen. Datum, Archiv, Ergebnis und Wiederherstellungszeit festhalten. Erst nach einer erfolgreichen Probe den geplanten Job aktivieren.
