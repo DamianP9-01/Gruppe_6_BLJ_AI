@@ -101,13 +101,14 @@ test('Edge rejects blocked developers, regular admins, test admins and forged ro
 })
 
 test('Only an active developer can request organisation deletion with a confirmed name and count',async()=>{
-  const action={type:'deleteOrganisation',org:'a',name:'Werkstatt',devices:2}
+  const action={type:'deleteOrganisation',org:'a',name:'Werkstatt',devices:2,members:1,pending:0,loans:3,openLoans:0,reservations:1}
   for(const actor of [{...developer,is_developer:false},{...developer,blocked:true},{...developer,is_test:true}]){
     const {response,calls}=await request(actor,action)
     assert.equal(response.status,403)
     assert.deepEqual(calls,[])
   }
-  for(const change of [{name:''},{org:null},{devices:-1},{devices:undefined}])
+  for(const change of [{name:''},{org:null},{devices:-1},{devices:undefined},{members:null},{pending:-1},
+    {loans:undefined},{openLoans:1},{openLoans:undefined},{reservations:1.5}])
     assert.equal((await request(developer,{...action,...change})).response.status,400)
   assert.equal((await request(developer,action)).response.status,200)
 })

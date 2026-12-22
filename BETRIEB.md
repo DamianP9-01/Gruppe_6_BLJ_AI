@@ -8,7 +8,7 @@ Für die separat betriebenen Railway-Services `material-landing` und `material-d
 
 Das Gruppenprojekt in Zürich führt Geräte und Buchungen pro [Organisation](ORGANISATIONEN.md). Der Produktivbestand wurde «Basislehrjahr Mediamatik» zugeordnet. Die interne Geräte-ID ist nur innerhalb einer Organisation eindeutig.
 
-**Migrationsstand** – Für die Organisationsverwaltung alle Migrationen bis einschliesslich `20261222185312_membership_roles.sql` und die aktuelle Edge Function `admin` einsetzen. Nach dem Schemaabgleich wurde die Basismigration 20261217000100 als angewandt registriert. Die Migration 20261217151108 ermöglicht die Löschung von Konten ohne Buchungs- oder Kontrollhistorie. Vor weiteren Migrationen Projekt und Versionsliste mit `supabase migration list` prüfen. Neue, leere Testprojekte verwenden alle Migrationen in aufsteigender Reihenfolge. In der App heissen die Rollen student, office und admin. Die Rückgabe gibt das Gerät sofort frei. Die Admin-Kontrolle erfolgt anschliessend.
+**Migrationsstand** – Für die Organisationsverwaltung alle Migrationen bis einschliesslich `20261222204946_delete_organisation_history.sql` und die aktuelle Edge Function `admin` einsetzen. Nach dem Schemaabgleich wurde die Basismigration 20261217000100 als angewandt registriert. Die Migration 20261217151108 ermöglicht die Löschung von Konten ohne Buchungs- oder Kontrollhistorie. Vor weiteren Migrationen Projekt und Versionsliste mit `supabase migration list` prüfen. Neue, leere Testprojekte verwenden alle Migrationen in aufsteigender Reihenfolge. In der App heissen die Rollen student, office und admin. Die Rückgabe gibt das Gerät sofort frei. Die Admin-Kontrolle erfolgt anschliessend.
 
 ## Systemarchitektur
 

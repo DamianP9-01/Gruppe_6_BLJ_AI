@@ -144,6 +144,15 @@ try {
   await profile.click()
   await panel.getByRole('button',{name:'Organisationen verwalten'}).click()
   await page.setViewportSize({width:375,height:812})
+  const selected=created.rows[0].id
+  const book=type=>db.query('select public.book($1)',[{type,org:selected,device:'CAM-001'}])
+  await book('borrow')
+  await page.reload()
+  const locked=orgCard('Informatik')
+  await locked.getByText(/Erst nach Rückgabe/).waitFor()
+  assert.ok(await locked.getByRole('button',{name:'Organisation löschen'}).isDisabled())
+  await book('return')
+  await page.reload()
   const remove=async name=>{
     const card=orgCard(name)
     await card.getByRole('button',{name:'Organisation löschen'}).click()
@@ -153,11 +162,21 @@ try {
     assert.ok(await confirm.isDisabled())
     await click('Abbrechen')
     await card.getByRole('button',{name:'Organisation löschen'}).click()
+    assert.equal(await input.inputValue(),'')
+    assert.ok(await confirm.isDisabled())
+    if(name==='Informatik'){
+      const modal=page.getByRole('dialog')
+      assert.match(await modal.innerText(),/Ausleihen inkl. Kontrollen\s*1/)
+      assert.ok(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth))
+      await page.screenshot({path:'.cache/organisation-loeschen.png'})
+    }
     await input.fill(name)
+    assert.ok(await confirm.isEnabled())
     await confirm.click()
     await card.waitFor({state:'detached'})
   }
   await remove('Informatik')
+  assert.equal((await db.query('select id from loans where org=$1',[selected])).rows.length,0)
   assert.notEqual(new URL(page.url()).searchParams.get('org'),created.rows[0].id)
   await orgCard('Basislehrjahr Mediamatik').getByText('Aktiv').waitFor()
   await remove('Basislehrjahr Mediamatik')

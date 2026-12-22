@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-> **[Organisationen und Rollen](ORGANISATIONEN.md)** · Lokale Entwicklung nur mit Beispieldaten oder dem Testprojekt `elqypmufcmpcjtubzrgf`. Den abgeschlossenen Import nicht wiederholen. Neue QR-Links benötigen eine Organisationskennung. Für die neue Organisationsverwaltung gilt die zusätzliche Migration `20261222183240_organisation_management.sql`. Nur Developer dürfen Organisationen nach Namensbestätigung samt Geräten löschen. Jede Buchungshistorie bleibt geschützt. Mit der Migration `20261222185312_membership_roles.sql` ändern Admins die Rollen Lernende und Geschäftsstelle innerhalb ihrer Organisation. Nur Developer dürfen Admin-Rechte vergeben oder entziehen.
+> **[Organisationen und Rollen](ORGANISATIONEN.md)** · Lokale Entwicklung nur mit Beispieldaten oder dem Testprojekt `elqypmufcmpcjtubzrgf`. Den abgeschlossenen Import nicht wiederholen. Neue QR-Links benötigen eine Organisationskennung. Für die neue Organisationsverwaltung gilt die zusätzliche Migration `20261222183240_organisation_management.sql`. Nur Developer dürfen nach exakter Namensbestätigung eine Organisation einschliesslich Geräten, Mitgliedschaften und Buchungshistorie löschen. Offene Ausleihen sperren diese Aktion. Einzelne Geräte und Konten mit Buchungen bleiben geschützt. Mit der Migration `20261222185312_membership_roles.sql` ändern Admins die Rollen Lernende und Geschäftsstelle innerhalb ihrer Organisation. Nur Developer dürfen Admin-Rechte vergeben oder entziehen.
 
 ## Einstieg
 
@@ -16,7 +16,7 @@ Die Materialausleihe ist eine mobile React-PWA für das Basislehrjahr Mediamatik
 
 ## Projektstand und nächste Aufgaben
 
-Für Organisationen sind alle Migrationen bis [membership_roles](supabase/migrations/20261222185312_membership_roles.sql) und die zugehörige Edge Function `admin` erforderlich. Das Developer-Konto besteht bereits. Registrierung per Einladung. Keine erneute Ersteinrichtung durchführen.
+Für Organisationen sind alle Migrationen bis [delete_organisation_history](supabase/migrations/20261222204946_delete_organisation_history.sql) und die zugehörige Edge Function `admin` erforderlich. Das Developer-Konto besteht bereits. Registrierung per Einladung. Keine erneute Ersteinrichtung durchführen.
 
 1. **Migrationsstand** – Tabellen, Funktionen, Trigger, Indizes und RLS wurden am 17.12.2026 mit [der Basismigration](supabase/migrations/20261217000100_material.sql) abgeglichen. Die Basis ist als angewendet registriert. Die Migration [delete_unused_accounts](supabase/migrations/20261217151108_delete_unused_accounts.sql) ist aktiv. Vor weiteren Änderungen die Migrationshistorie prüfen.
 2. **Abnahme** mit getrennten regulären Konten in einem isolierten Testprojekt durchführen. Bei gleichzeitiger Ausleihe darf genau eine Buchung gelingen. Einladung, Passwortvergabe, Sperre, Reservation und Rückgabekontrolle prüfen. Die [Testkonten für Vorführungen](README.md#developer-und-testkonten) arbeiten nur mit Beispieldaten im Browser.

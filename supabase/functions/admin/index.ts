@@ -112,8 +112,9 @@ Deno.serve(async req => {
     }
     if (a.type === 'createTest' || a.type === 'deleteAccount') return reply(200)
     if (a.type === 'deleteOrganisation' && (typeof a.org!=='string' || !a.org ||
-        typeof a.name!=='string' || !a.name.trim() || !Number.isSafeInteger(a.devices) || a.devices<0))
-      return reply(400,'Bitte bestätige die Organisation und den Gerätebestand.')
+        typeof a.name!=='string' || !a.name.trim() || a.openLoans!==0 ||
+        [a.devices,a.members,a.pending,a.loans,a.reservations].some(n=>!Number.isSafeInteger(n)||n<0)))
+      return reply(400,'Bitte prüfe den Organisationsnamen und die zu löschenden Einträge.')
     if (a.type === 'deleteDevice' && (typeof a.id!=='string' || !/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(a.id) ||
         typeof a.name!=='string' || !a.name.trim())) return reply(400,'Ungültige Gerätedaten.')
     const result = await db.rpc('manage',{actor:user.id,request:a})

@@ -363,20 +363,22 @@ test('Organisationsverwaltung ist nur für Developer zugänglich',async()=>{
   expect(screen.queryByText('Organisation löschen')).toBeNull()
 })
 
-test('Suche, aktive Organisation und geschützte Buchungshistorie',async()=>{
+test('Suche und Löschsperre bei ausgeliehenen Geräten',async()=>{
   const user=multiSession()
   user.me.is_developer=true
-  user.organisations[0].hasHistory=true
-  for(let i=0;i<5;i++) user.organisations.push({id:'t'+i,name:'Werkstatt '+i,role:'admin',hasHistory:false,devices:0,members:0,pending:0})
+  const empty={devices:0,members:0,pending:0,loans:0,openLoans:0,reservations:0}
+  Object.assign(user.organisations[0],empty,{devices:1,loans:2,openLoans:1})
+  for(let i=0;i<5;i++) user.organisations.push({id:'t'+i,name:'Werkstatt '+i,role:'admin',...empty})
   start('/?seite=organisationen',user)
-  await screen.findByText(/Löschen gesperrt/)
-  expect(within(screen.getByRole('article',{name:'Mediamatik'})).queryByText('Organisation löschen')).toBeNull()
+  await screen.findByText(/Erst nach Rückgabe/)
+  const locked=within(screen.getByRole('article',{name:'Mediamatik'}))
+  expect(locked.getByRole('button',{name:'Organisation löschen'}).disabled).toBe(true)
   enter('Organisation suchen','werKstatt 3')
   expect(screen.getAllByRole('article')).toHaveLength(1)
   click('Organisation löschen')
   enter('Organisationsname zur Bestätigung','Werkstatt 3')
   await act(async()=>click('Endgültig löschen'))
-  expect(write).toHaveBeenCalledWith(user.me,{type:'deleteOrganisation',org:'t3',name:'Werkstatt 3',devices:0})
+  expect(write).toHaveBeenCalledWith(user.me,{type:'deleteOrganisation',org:'t3',name:'Werkstatt 3',...empty})
 })
 
 test.each([false,true])('Rollenauswahl schützt das eigene Konto und respektiert Developer-Rechte (%s)',async developer=>{
@@ -516,5 +518,58 @@ test('Ein Rollenwechsel in einem anderen Tab verwirft den offenen Entwurf',async
   await act(async()=>fireEvent(window,new Event('focus')))
   expect(screen.queryByText('Speichern')).toBeNull()
   expect(screen.queryByText('Admin-Dashboard')).toBeNull()
+  expect(write).not.toHaveBeenCalled()
+})
+
+test('Löschen mit Historie verlangt den exakten Namen auch nach Kopieren und Abbrechen',async()=>{
+  const user=multiSession()
+  user.me.is_developer=true
+  const totals={devices:7,members:2,pending:1,loans:5,openLoans:0,reservations:4}
+  Object.assign(user.organisations[0],totals)
+  const writeText=vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator',{onLine:true,clipboard:{writeText}})
+  start('/?seite=organisationen',user)
+  await screen.findByText('Organisation löschen')
+  click('Organisation löschen')
+  const confirm=()=>screen.getByRole('button',{name:'Endgültig löschen'})
+  const label='Organisationsname zur Bestätigung'
+  const modal=screen.getByRole('dialog')
+  expect(modal.textContent).toMatch(/Ausleihen inkl. Kontrollen 5/)
+  expect(modal.textContent).toMatch(/Reservationen inkl. Stornierungen 4/)
+  await act(async()=>click('Kopieren'))
+  expect(writeText).toHaveBeenCalledExactlyOnceWith('Mediamatik')
+  expect(screen.getByLabelText(label).value).toBe('')
+  for(const input of ['','Mediamati','mediamatik','Mediamatik ','Informatik']){
+    enter(label,input)
+    expect(confirm().disabled).toBe(true)
+  }
+  enter(label,'Mediamatik')
+  expect(confirm().disabled).toBe(false)
+  click('Abbrechen')
+  expect(write).not.toHaveBeenCalled()
+  click('Organisation löschen')
+  expect(confirm().disabled).toBe(true)
+  enter(label,'Mediamatik')
+  await act(async()=>click('Endgültig löschen'))
+  expect(write).toHaveBeenCalledExactlyOnceWith(user.me,{type:'deleteOrganisation',org:'a',name:'Mediamatik',...totals})
+})
+
+test('Neue Buchungen während der Bestätigung machen die Freigabe ungültig',async()=>{
+  const user=multiSession()
+  user.me.is_developer=true
+  Object.assign(user.organisations[0],{devices:2,members:2,pending:0,loans:5,openLoans:0,reservations:4})
+  start('/?seite=organisationen',user)
+  await screen.findByText('Organisation löschen')
+  click('Organisation löschen')
+  enter('Organisationsname zur Bestätigung','Mediamatik')
+  const changed=structuredClone(user)
+  changed.organisations[0].reservations++
+  load.mockResolvedValueOnce(changed)
+  await act(async()=>fireEvent(window,new Event('focus')))
+  expect(screen.getByRole('button',{name:'Endgültig löschen'}).disabled).toBe(true)
+  changed.organisations[0].openLoans=1
+  load.mockResolvedValueOnce({...changed})
+  await act(async()=>fireEvent(window,new Event('focus')))
+  expect(screen.queryByRole('dialog')).toBeNull()
   expect(write).not.toHaveBeenCalled()
 })

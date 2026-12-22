@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Controls } from './manage'
-import { roleLabel, type Organisation, type Snapshot } from './model'
+import { roleLabel, type Organisation, type OrganisationTotals, type Snapshot } from './model'
 import { Icon, Modal } from './ui'
 
 type Choose = (id:string)=>void
@@ -36,26 +36,54 @@ export function OrganisationMenu({data,disabled,choose,manage}:Pick<Controls,'da
   </div>
 }
 
-function DeleteOrganisation({org,close,run,disabled}:Pick<Controls,'run'|'disabled'> & {org:Organisation;close:()=>void}){
+type WithTotals = Organisation & OrganisationTotals
+
+function hasTotals(org:Organisation):org is WithTotals {
+  return [org.devices,org.members,org.pending,org.loans,org.openLoans,org.reservations]
+    .every(n=>n!==undefined && Number.isSafeInteger(n) && n>=0)
+}
+
+function DeleteOrganisation({org,close,run,disabled}:Pick<Controls,'run'|'disabled'> & {org:WithTotals;close:()=>void}){
   const [name,setName]=useState('')
-  if(org.hasHistory!==false||org.devices===undefined) return null
-  const devices=org.devices
+  const [copy,setCopy]=useState<'idle'|'copied'|'manual'>('idle')
+  const {devices,members,pending,loans,openLoans,reservations}=org
+  const matches=name===org.name
+  async function copyName(){
+    try {
+      await navigator.clipboard.writeText(org.name)
+      setCopy('copied')
+    } catch {
+      setCopy('manual')
+    }
+  }
   return <Modal title="Organisation löschen?" close={close}>
-    <p>Du löschst «<strong>{org.name}</strong>» endgültig. Diese Aktion kann nicht rückgängig gemacht werden.</p>
+    <p>Du löschst diese Organisation und alle folgenden Einträge endgültig. Das lässt sich nicht rückgängig machen.</p>
     <div className="org-impact">
       <span>Geräte <b>{devices}</b></span>
-      <span>Mitgliedschaften <b>{org.members}</b></span>
-      <span>Offene Einladungen <b>{org.pending}</b></span>
+      <span>Mitgliedschaften <b>{members}</b></span>
+      <span>Offene Einladungen <b>{pending}</b></span>
+      <span>Ausleihen inkl. Kontrollen <b>{loans}</b></span>
+      <span>Reservationen inkl. Stornierungen <b>{reservations}</b></span>
     </div>
-    <p>Die Benutzerkonten und alle anderen Organisationen bleiben erhalten.</p>
-    <label>Organisationsname zur Bestätigung
-      <input autoComplete="off" placeholder={org.name} value={name} onChange={e=>setName(e.target.value)}/>
-    </label>
+    <p>Benutzerkonten und andere Organisationen bleiben erhalten.</p>
+    <div className="org-confirm">
+      <p id="org-instruction">Kopiere den Namen oder tippe ihn exakt ab.</p>
+      <div className="org-name">
+        <strong>{org.name}</strong>
+        <button type="button" className="link" onClick={copyName}>{copy==='copied'?'Kopiert':'Kopieren'}</button>
+      </div>
+      {copy==='manual'&&<small role="status">Markiere den Namen zum Kopieren oder tippe ihn ab.</small>}
+      <label>Organisationsname zur Bestätigung
+        <input autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby="org-instruction"
+          value={name} onChange={e=>setName(e.target.value)}/>
+      </label>
+      {name&&!matches&&<small className="late">Der Name stimmt noch nicht überein.</small>}
+    </div>
     <div className="org-actions">
       <button className="outline" onClick={close}>Abbrechen</button>
-      <button className="primary danger" disabled={disabled||name!==org.name} onClick={()=>{
+      <button className="primary danger" disabled={disabled||!matches||openLoans!==0} onClick={()=>{
         close()
-        run({type:'deleteOrganisation',org:org.id,name,devices},'Organisation gelöscht')
+        run({type:'deleteOrganisation',org:org.id,name,devices,members,pending,loans,openLoans,reservations},'Organisation gelöscht')
       }}>Endgültig löschen</button>
     </div>
   </Modal>
@@ -64,7 +92,11 @@ function DeleteOrganisation({org,close,run,disabled}:Pick<Controls,'run'|'disabl
 export function Organisations({data,run,disabled,choose,members}:Controls & {choose:Choose;members:Choose}){
   const {all,list,search}=useOrganisations(data)
   const [adding,setAdding]=useState(!all.length)
-  const [target,setTarget]=useState<Organisation|null>(null)
+  const [targetId,setTargetId]=useState<string|null>(null)
+  const target=all.find(o=>o.id===targetId)
+  useEffect(()=>{
+    if(targetId && (!target || target.openLoans!==0)) setTargetId(null)
+  },[targetId,target])
   if(!data.me.is_developer) return null
   return <section className="stack organisations">
     <div className="line flex-wrap">
@@ -103,12 +135,18 @@ export function Organisations({data,run,disabled,choose,members}:Controls & {cho
             {active?'Zum Bestand':'Wechseln'}<Icon name="arrow" size={17}/>
           </button>
         </div>
-        {o.hasHistory!==undefined&&<div className="org-footer">
-          {o.hasHistory?<small><Icon name="admin" size={16}/>Löschen gesperrt, weil Ausleihen oder Reservationen erfasst wurden.</small>
-            :<button className="link" disabled={disabled} onClick={()=>setTarget(o)}><Icon name="trash" size={16}/>Organisation löschen</button>}
+        {hasTotals(o)&&<div className="org-footer">
+          {o.openLoans>0&&<small><Icon name="admin" size={16}/>
+            {o.openLoans===1?'Noch 1 Gerät ausgeliehen.':'Noch '+o.openLoans+' Geräte ausgeliehen.'} Erst nach Rückgabe löschbar.
+          </small>}
+          <button className="link" disabled={disabled||o.openLoans>0} onClick={()=>setTargetId(o.id)}>
+            <Icon name="trash" size={16}/>Organisation löschen
+          </button>
         </div>}
       </article>
     })}
-    {target&&<DeleteOrganisation org={target} close={()=>setTarget(null)} run={run} disabled={disabled}/>}
+    {target&&hasTotals(target)&&target.openLoans===0&&<DeleteOrganisation
+      key={JSON.stringify([target.id,target.name,target.devices,target.members,target.pending,target.loans,target.reservations])}
+      org={target} close={()=>setTargetId(null)} run={run} disabled={disabled}/>}
   </section>
 }

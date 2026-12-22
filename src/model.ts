@@ -14,14 +14,14 @@ export function canCancel(user: Profile, slot: Reservation) {
   return user.role === 'admin' || (user.role === 'office' && slot.user_id === user.id)
 }
 export type Inventory = { profiles: Profile[]; devices: Device[]; loans: Loan[]; reservations: Reservation[] }
-export type Organisation = {
-  id:string; name:string; role:Role
-  devices?:number; members?:number; pending?:number; hasHistory?:boolean
+export type OrganisationTotals = {
+  devices:number; members:number; pending:number; loans:number; openLoans:number; reservations:number
 }
+export type Organisation = { id:string; name:string; role:Role } & Partial<OrganisationTotals>
 export type Snapshot = Inventory & { me: Profile; organisations?: Organisation[]; invitations?: Organisation[] }
 export type Action =
   | { type: 'createOrganisation'; name:string }
-  | { type: 'deleteOrganisation'; org:string; name:string; devices:number }
+  | ({ type: 'deleteOrganisation'; org:string; name:string } & OrganisationTotals)
   | { type: 'respond'; org:string; accept:boolean }
   | { type: 'removeMember'; id:string }
   | { type: 'changeRole'; id:string; role:Role; previous:Role }
