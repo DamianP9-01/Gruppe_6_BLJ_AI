@@ -281,11 +281,11 @@ test.each(['?geraet=CAM-001','?org=b&geraet=CAM-001','?org=a&org=b&geraet=CAM-00
 test('Einladung ist auch ohne aktive Mitgliedschaft verfügbar',async()=>{
   const user=session()
   user.organisations=[]
-  user.invitations=[{id:'b',name:'Informatik',role:'office'}]
+  user.invitations=[{expires:'2030-01-01',id:'b',name:'Informatik',role:'office'}]
   start('/',user)
   await screen.findByText('Einladung · Informatik')
   await act(async()=>click('Annehmen'))
-  expect(write).toHaveBeenCalledWith(user.me,{type:'respond',org:'b',accept:true})
+  expect(write).toHaveBeenCalledWith(user.me,{type:'respond',org:'b',expires:'2030-01-01',accept:true})
 })
 
 test('Fehler beim Erstellen lässt die Organisation und den eingegebenen Namen unverändert',async()=>{
@@ -425,12 +425,12 @@ test('Organisationssuche im Kontomenü filtert nach Namen und leert sich beim Sc
 
 test('Ablehnen betrifft nur die ausgewählte Einladung und zeigt einen kurzen Hinweis',async()=>{
   const user=multiSession()
-  user.invitations=[{id:'d',name:'Design',role:'admin'},{id:'e',name:'Englisch',role:'student'}]
+  user.invitations=[{id:'d',name:'Design',role:'admin'},{id:'e',name:'Englisch',role:'student',expires:'2030-01-01'}]
   start('/',user)
   const buttons=await screen.findAllByRole('button',{name:'Ablehnen'})
   load.mockResolvedValue({...user,invitations:user.invitations.slice(0,1)})
   await act(async()=>fireEvent.click(buttons[1]))
-  expect(write).toHaveBeenCalledExactlyOnceWith(user.me,{type:'respond',org:'e',accept:false})
+  expect(write).toHaveBeenCalledExactlyOnceWith(user.me,{type:'respond',org:'e',expires:'2030-01-01',accept:false})
   expect(screen.getByText('Einladung · Design')).toBeTruthy()
   expect(screen.queryByText('Einladung · Englisch')).toBeNull()
   expect(screen.queryByRole('dialog')).toBeNull()

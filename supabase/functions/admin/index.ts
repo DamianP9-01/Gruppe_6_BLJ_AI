@@ -55,6 +55,29 @@ Deno.serve(async req => {
         return reply(403,'Nur Developer dürfen Admin-Rechte ändern.')
       // The database also checks the actual target role atomically.
     }
+    async function renewMail(id:string) {
+      const {data,error}=await db.auth.admin.getUserById(id)
+      if (error || !data.user?.email) return reply(409,'Konto nicht verfügbar.')
+      // Confirmed accounts receive their invitation exclusively in the app.
+      if (data.user.email_confirmed_at) return
+      if (a.type==='invite') {
+        // After a withdrawal Auth can still contain an unconfirmed account.
+        // Do not send mail for a duplicate invitation or a protected account.
+        const check=await db.rpc('manage',{actor:user.id,request:{...a,type:'checkInvite'}})
+        if (check.error) return reply(409,'Einladung nicht möglich oder bereits vorhanden.')
+      }
+      const redirectTo=invitationRedirect(url,configuredOrigins)
+      if (!redirectTo || !canSendInvitations(url,redirectTo,Deno.env.get('TEST_SMTP_SINK')))
+        return reply(409,'Für dieses Projekt ist der Einladungsversand nicht freigegeben.')
+      const sent=await db.auth.admin.inviteUserByEmail(data.user.email,{redirectTo})
+      if (sent.error || sent.data.user?.id!==id) return reply(409,'Einladungsmail konnte nicht gesendet werden.')
+    }
+    if (a.type==='resendInvitation') {
+      const check=await db.rpc('manage',{actor:user.id,request:{...a,type:'checkResend'}})
+      if (check.error) return reply(409,'Einladung nicht mehr verfügbar. Bitte aktualisieren.')
+      const failure=await renewMail(a.id)
+      if (failure) return failure
+    }
     if (a.type === 'createTest') {
       if (!actor.is_developer) return reply(403,'Nur Developer dürfen Testkonten erstellen.')
       if (typeof a.role !== 'string' || !Object.hasOwn(roles,a.role)) return reply(400,'Ungültige Testrolle.')
@@ -87,6 +110,8 @@ Deno.serve(async req => {
       if (existing) {
         // Existing accounts confirm the pending membership in the app.
         a.id = existing.id
+        const failure=await renewMail(existing.id)
+        if (failure) return failure
       } else {
         const redirectTo = invitationRedirect(url,configuredOrigins)
         if (!redirectTo) return reply(500,'Keine App-Adresse für Einladungen konfiguriert.')

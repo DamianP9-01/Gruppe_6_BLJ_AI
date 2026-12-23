@@ -30,6 +30,7 @@ async function request(actor,action,options={}){
     auth:{
       getUser:async token=>token==='mock' ? {data:{user:{id:'me'}}} : {data:{user:null},error:{message:'Sitzung abgelaufen'}},
       admin:{
+        getUserById:async id=>({data:{user:{id,email:'existing@example.test',email_confirmed_at:!options.unconfirmed}}}),
         inviteUserByEmail:async (email,settings)=>{
           calls.push({email,settings})
           if(options.failInvite) return {error:{message:'Versandlimit'}}
@@ -328,4 +329,19 @@ test('Fehlende offene Kontrolle ergibt einen Konflikt, fehlende Berechtigungen v
     assert.equal(denied.response.status,403)
     assert.deepEqual(denied.calls,[])
   }
+})
+
+test('Resend checks permission before mail and only renews after successful delivery request',async()=>{
+  const action={type:'resendInvitation',org:'a',id:'invited',expires:'2026-01-01',email:'forged@example.test'}
+  const check={actor:'me',request:{...action,type:'checkResend'}}
+  const renew={actor:'me',request:action}
+  assert.deepEqual((await request(admin,action)).calls,[check,renew])
+  const sent=await request(admin,action,{unconfirmed:true})
+  assert.equal(sent.response.status,200)
+  assert.equal(sent.calls[1].email,'existing@example.test')
+  assert.deepEqual(sent.calls[2],renew)
+  const failed=await request(admin,action,{unconfirmed:true,failInvite:true})
+  assert.equal(failed.response.status,409)
+  assert.equal(failed.calls.length,2)
+  assert.deepEqual((await request(admin,{...action,org:'b'},{unconfirmed:true})).calls,[])
 })

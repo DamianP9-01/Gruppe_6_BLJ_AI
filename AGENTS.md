@@ -34,6 +34,7 @@ Für Organisationen sind alle Migrationen bis [delete_organisation_history](supa
 ## Code und Regeln
 
 - `src/main.tsx` steuert Navigation und Sitzung, `src/ui.tsx` Scanner und Etiketten, `src/manage.tsx` Reservationen und Administration. Geräte-Links wie `/?org=UUID&geraet=CAM-001` müssen die Anmeldung überstehen.
+- Eine Organisationsmitgliedschaft wird erst mit der Annahme aktiv. Bei Annahme, Ablehnung und Verwaltung immer die unveränderte Ablaufzeit der Einladung mitgeben.
 - Die Passwortvergabe läuft über `openInvitation` in `src/api.ts` mit einer getrennten Supabase-Sitzung. URL-Hinweise allein genügen nie. Bei Kontowechsel alle Dialoge und Entwürfe der alten Sitzung verwerfen. Bei der Abnahme eine echte Einladung im isolierten Projekt prüfen.
 - `src/api.ts` lädt `inventory`, bucht über `book` und sendet Admin-Aktionen an `supabase/functions/admin/index.ts`. Halte `src/model.ts`, `src/demo.ts` und PostgreSQL synchron. Neue Änderungen als eigene Migrationen unter `supabase/migrations/` ablegen.
 - Neue Gerätekategorien in `src/model.ts` unter `kinds` mit passendem Standardbild in `public/devices/<kind>.webp` pflegen. Für `tripod` gilt das ursprüngliche `public/tripod.svg`. Nur `other` ist auf bestehende Geräte beschränkt.

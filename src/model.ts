@@ -18,11 +18,13 @@ export type OrganisationTotals = {
   devices:number; members:number; pending:number; loans:number; openLoans:number; reservations:number
 }
 export type Organisation = { id:string; name:string; role:Role } & Partial<OrganisationTotals>
-export type Snapshot = Inventory & { me: Profile; organisations?: Organisation[]; invitations?: Organisation[] }
+export type Snapshot = Inventory & { me: Profile; organisations?: Organisation[]; invitations?: (Organisation & {expires:string})[]; sentInvitations?: SentInvitation[] }
+export type SentInvitation = {id:string; name:string; email:string; role:Role; expires:string}
 export type Action =
   | { type: 'createOrganisation'; name:string }
   | ({ type: 'deleteOrganisation'; org:string; name:string } & OrganisationTotals)
-  | { type: 'respond'; org:string; accept:boolean }
+  | { type: 'respond'; org:string; accept:boolean; expires:string }
+  | { type:'withdrawInvitation'|'dismissInvitation'|'resendInvitation'; id:string; expires:string }
   | { type: 'removeMember'; id:string }
   | { type: 'changeRole'; id:string; role:Role; previous:Role }
   | { type: 'suspend'; id:string; blocked:boolean }

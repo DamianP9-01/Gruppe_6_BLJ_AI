@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { sample } from '../../src/demo'
-import { AdminSheet, Reservations } from '../../src/manage'
+import { AdminSheet, Dashboard, Reservations } from '../../src/manage'
 
 const change = (input, value) => fireEvent.change(input, { target: { value } })
 const submit = name => fireEvent.click(screen.getByRole('button', { name }))
@@ -175,4 +175,16 @@ test('Belegung zeigt eigene und ausgewählte zukünftige Reservationen chronolog
   expect(list()).toEqual(['CAM-001 · Für dich reserviert', 'MIC-003 · Belegt'])
   change(screen.getByRole('combobox'), 'LAP-002')
   expect(list()).toEqual(['CAM-001 · Für dich reserviert', 'LAP-002 · Belegt'])
+})
+
+test('Quittieren löscht nur die angezeigte abgelaufene Einladung',()=>{
+  const run=vi.fn()
+  const data=sample()
+  data.me={...data.profiles[2],org:'a'}
+  const expires='2025-01-01T00:00:00Z'
+  data.sentInvitations=[{id:'new',name:'Nina',email:'nina@example.test',role:'student',expires}]
+  render(<Dashboard data={data} run={run} members disabled={false}/>)
+  expect(screen.queryByRole('button',{name:'Zurückziehen'})).toBeNull()
+  submit('Quittieren')
+  expect(run).toHaveBeenCalledWith({type:'dismissInvitation',id:'new',expires},'Einladung gelöscht')
 })

@@ -95,6 +95,7 @@ function MemberRole({profile,developer,run,disabled}:Pick<Controls,'run'|'disabl
 export function Dashboard({data,run,disabled,show,manageOrganisations,members}:Controls & {show:(s:Sheet)=>void;manageOrganisations:()=>void;members:boolean}){
   const [confirmation,setConfirmation]=useState<{action:Action;title:string;detail:string;message:string}|null>(null)
   const [globalAccounts,setGlobalAccounts]=useState(false)
+  const sent=data.sentInvitations??[]
   const profiles=data.me.is_developer&&!globalAccounts
     ? data.profiles.filter(profile=>profile.member||profile.is_developer)
     : data.profiles.filter(profile=>!profile.blocked || !profile.email.endsWith(archiveDomain))
@@ -177,7 +178,7 @@ export function Dashboard({data,run,disabled,show,manageOrganisations,members}:C
         </div>
         {editable?<MemberRole key={p.role} profile={p} developer={!!data.me.is_developer} run={run} disabled={disabled}/>:
           <span>{data.me.org&&!p.member&&!p.is_developer&&!p.is_test?'Kein Mitglied':roleLabel(p)}</span>}
-        {data.me.is_developer&&!p.member&&!p.is_test&&!p.is_developer&&!p.blocked&&
+        {data.me.is_developer&&!p.member&&!p.is_test&&!p.is_developer&&!p.blocked&&!sent.some(i=>i.id===p.id)&&
           <button className="outline" disabled={disabled} onClick={()=>setConfirmation({
             title:'Als Admin einladen?',detail:p.name+' erhält nach Annahme Admin-Rechte in dieser Organisation.',
             action:{type:'invite',role:'admin',name:p.name,email:p.email,org:data.me.org},message:'Einladung erstellt'
@@ -201,6 +202,30 @@ export function Dashboard({data,run,disabled,show,manageOrganisations,members}:C
         </div>}
       </div>
     })}
+    {tab===3&&data.me.org&&!globalAccounts&&<section className="stack" aria-label="Versendete Einladungen">
+      <h2>Einladungen ({sent.length})</h2>
+      {!sent.length&&<p className="panel">Keine ausstehenden Einladungen.</p>}
+      {sent.map(({id,name,email,role,expires})=>{
+        const expired=Date.parse(expires)<=Date.now()
+        return <div className="row" key={id}>
+          <div className="grow">
+            <h3>{name}</h3><p>{email} · {roles[role]}</p>
+            <strong className={expired?'late':''}>{expired?'Abgelaufen am ':'Gültig bis '}{date(expires)}</strong>
+          </div>
+          <div className="member-actions">
+            {expired?<><button className="outline" disabled={disabled}
+              onClick={()=>run({type:'resendInvitation',id,expires},'Einladung erneut gesendet')}>Erneut senden</button>
+              <button className="outline" disabled={disabled} title="Abgelaufene Einladung löschen"
+                onClick={()=>run({type:'dismissInvitation',id,expires},'Einladung gelöscht')}>
+                <Icon name="check"/>Quittieren</button></>:
+              <button className="outline danger" disabled={disabled} onClick={()=>setConfirmation({
+                title:'Einladung zurückziehen?',detail:name+' kann dieser Organisation mit dieser Einladung nicht mehr beitreten.',
+                action:{type:'withdrawInvitation',id,expires},message:'Einladung zurückgezogen'
+              })}>Zurückziehen</button>}
+          </div>
+        </div>
+      })}
+    </section>}
     {target&&<Modal title="Konto löschen?" close={cancelDelete}>
       <div><h3>{target.name}</h3><p>{target.email} · {roleLabel(target)}</p></div>
       <p>{target.is_test?'Das Testkonto wird endgültig gelöscht. Die Anmeldung ist danach nicht mehr möglich.':'Das Konto wird endgültig gelöscht. Der Einladungslink wird ungültig. Danach kannst du die Person erneut einladen.'}</p>

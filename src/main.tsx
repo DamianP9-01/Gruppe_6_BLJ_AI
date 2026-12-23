@@ -329,9 +329,10 @@ function SessionView({data,online,invitation,finish,refresh,error,setError}:Sess
       </section>}
       {data.invitations?.map(o=><section className="panel stack invitation" key={o.id}>
         <h2>Einladung · {o.name}</h2><p>Deine Rolle nach dem Beitritt ist «{roleLabel(o)}».</p>
+        {o.expires&&<small>Gültig bis {date(o.expires)}</small>}
         <div className="flex flex-wrap gap-2">
-          <button className="primary" disabled={disabled} onClick={()=>run({type:'respond',org:o.id,accept:true},'Einladung angenommen')}>Annehmen</button>
-          <button className="outline" disabled={disabled} onClick={()=>run({type:'respond',org:o.id,accept:false},'Einladung abgelehnt')}>Ablehnen</button>
+          <button className="primary" disabled={disabled} onClick={()=>run({type:'respond',org:o.id,expires:o.expires,accept:true},'Einladung angenommen')}>Annehmen</button>
+          <button className="outline" disabled={disabled} onClick={()=>run({type:'respond',org:o.id,expires:o.expires,accept:false},'Einladung abgelehnt')}>Ablehnen</button>
         </div>
       </section>)}
       {data.organisations?.length===0&&page!=='organisationen'&&<div className="panel stack">

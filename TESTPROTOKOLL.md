@@ -60,6 +60,12 @@ python inp_backup.py verify D:\INP-Sicherung\ORDNERNAME\app.dump
 
 **Monitoring** alle fünf Minuten von einer unabhängigen Maschine ausführen. Die Beispieldomain durch die echte HTTPS-Adresse ersetzen. Erwartet werden HTTP 200 und ok auf /health innerhalb von drei Sekunden. Nach zwei Problemen erzeugt das Skript ALARM und Exitcode 2, bei Erholung RECOVERED. Status und Verlauf stehen im Zielordner unter status.json und checks.jsonl. Für externe Meldungen den freigegebenen Alarmdienst an diese Ereignisse anbinden. Ohne Anbindung erfolgt kein Versand. Logs regelmässig rotieren.
 
+## Organisationseinladungen am 23. Dezember 2026
+
+Lokaler Arbeitsstand auf `1d16b36` mit [Migration 11](supabase/migrations/20261223075657_invitation_expiry.sql). PGlite, simulierte Auth und Mail, Chrome mit 375 Pixeln Breite. Der zweite vollständige Lauf von `npm test` bestand 50 Node-, 126 Vitest- und 19 Browsertests. Im ersten Lauf trat ein Timeout beim QR-Scanner auf und der neue Browsertest traf Name und Mailadresse zugleich. Der Selektor prüft jetzt den exakten Namen.
+
+Geprüft wurden separate Listen, Rollenrechte, Ablauf, Quittierung, Rückzug, erneuter Versand, Versandfehler und der Schutz gegen veraltete Antworten. Vor dem Release im isolierten Testpostfach die Gültigkeitsdauer des Auth-Links und den erneuten Versand an ein unbestätigtes Konto prüfen.
+
 ## Offene Abnahme
 
 | Test | Soll | Ist / Datum / Kürzel |

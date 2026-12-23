@@ -8,7 +8,7 @@ Für die separat betriebenen Railway-Services `material-landing` und `material-d
 
 Das Gruppenprojekt in Zürich führt Geräte und Buchungen pro [Organisation](ORGANISATIONEN.md). Der Produktivbestand wurde «Basislehrjahr Mediamatik» zugeordnet. Die interne Geräte-ID ist nur innerhalb einer Organisation eindeutig.
 
-**Migrationsstand** – Für die Organisationsverwaltung alle Migrationen bis einschliesslich `20261222204946_delete_organisation_history.sql` und die aktuelle Edge Function `admin` einsetzen. Nach dem Schemaabgleich wurde die Basismigration 20261217000100 als angewandt registriert. Die Migration 20261217151108 ermöglicht die Löschung von Konten ohne Buchungs- oder Kontrollhistorie. Vor weiteren Migrationen Projekt und Versionsliste mit `supabase migration list` prüfen. Neue, leere Testprojekte verwenden alle Migrationen in aufsteigender Reihenfolge. In der App heissen die Rollen student, office und admin. Die Rückgabe gibt das Gerät sofort frei. Die Admin-Kontrolle erfolgt anschliessend.
+**Migrationsstand** – Für die Organisationsverwaltung alle Migrationen bis einschliesslich `20261223075657_invitation_expiry.sql` und die aktuelle Edge Function `admin` einsetzen. Nach dem Schemaabgleich wurde die Basismigration 20261217000100 als angewandt registriert. Die Migration 20261217151108 ermöglicht die Löschung von Konten ohne Buchungs- oder Kontrollhistorie. Vor weiteren Migrationen Projekt und Versionsliste mit `supabase migration list` prüfen. Neue, leere Testprojekte verwenden alle Migrationen in aufsteigender Reihenfolge. In der App heissen die Rollen student, office und admin. Die Rückgabe gibt das Gerät sofort frei. Die Admin-Kontrolle erfolgt anschliessend.
 
 ## Systemarchitektur
 
@@ -47,6 +47,8 @@ Railway, externe Überwachung, Admin-Funktion und automatisierte Sicherung sind 
 Die Tests liefen mit temporären Datenbankrollen. Sie prüfen keinen E-Mail-Versand und keinen Browserlogin. Der Admin der App ist eine eigene Rolle. Teamzugang zum Dashboard erzeugt kein App-Konto.
 
 ## Inbetriebnahme
+
+**Umstellung auf Organisationseinladungen** – [Migration 11](supabase/migrations/20261223075657_invitation_expiry.sql), Edge Function `admin` und App gemeinsam bereitstellen. Zuerst die Migration anwenden. Bisherige Einladungen haben kein Versanddatum und erscheinen danach als abgelaufen. Bei Bedarf erneut senden. Angenommene Mitgliedschaften bleiben erhalten. Alte Clients müssen für die Annahme neu laden. Die Ablaufzeit der Organisationseinladung beträgt eine Stunde. Die separate Gültigkeit des Supabase-Mail-Links vor dem Release prüfen und im isolierten Projekt mit dem Testpostfach abgleichen.
 
 1. Unter GitHub Actions den Lauf **App und Betrieb** des freigegebenen Commits prüfen. Der Workflow führt die App-Tests und einen Demo-Build aus. Danach prüft er im Container auf Port 4321 den Healthcheck, die Startseite sowie HSTS, CSP und X-Frame-Options. Caddy setzt HSTS für ein Jahr einschliesslich aller Subdomains der App. Die Platzhalter für den Container-Build sind keine Zugangsdaten.
 2. Erst bei freigegebenem Railway-Zugang den gewünschten Branch und das Repository verbinden. Das Dockerfile baut mit Node 24. Caddy liefert dist aus und verwendet PORT. Der Dienst braucht keinen zusätzlichen Startbefehl. Ein bestehender Vercel-Entwurf bleibt unangetastet.
